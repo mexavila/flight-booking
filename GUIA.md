@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            1
-Next step:        P1.1
+Next step:        P1.2
 Branch:           feature/flights-search
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -106,7 +106,7 @@ Blocked:          no
 
 ---
 ## 6. PHASE 1 — Flights search (US1) · branch `feature/flights-search`
-- [ ] **P1.1 Domain + DB + seed**
+- [x] **P1.1 Domain + DB + seed**
   Files: `domain/flights.py` (Flight, FlightStatus), `infrastructure/db.py`, `infrastructure/models.py` (flights),
   Alembic init + first migration, `infrastructure/seed.py` (`make seed`, idempotent); update `docker-compose.yml` api command to `alembic upgrade head && python -m app.infrastructure.seed && uvicorn …` (+ `depends_on` healthy postgres/redis) so `docker compose up` alone creates schema and data. Verify: `python scripts/setup.py --only db`.
   Tests: `tests/backend/unit/test_flight_entity.py`, `tests/backend/integration/test_seed.py`.
@@ -232,4 +232,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 ```
 2026-12-11 · Codex · P0.1-P0.3 (skeleton, backend, frontend) · ALL GREEN · next P0.4 · npm hoisting split jsdom/eslint, fixed via root devDep + explicit eslint config
 2026-12-11 · Codex · P0.4-P0.5 (Docker infra, baseline gate, merge) · ALL GREEN · next P1.1 · live `docker compose up` health deferred to P1.1 (needs alembic+seed); config valid + api image builds
+2026-12-11 · Codex · P1.1 (domain flights, ORM models, alembic initial migration, seed) · api+lint GREEN, migration applied to live Postgres (12 flights) · next P1.2 · StrEnum bookable lives on status, tests corrected
 ```
