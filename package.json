@@ -1,0 +1,8 @@
+{
+  "name": "flight-booking",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "test": "python tests/run_all.py"
+  }
+}
