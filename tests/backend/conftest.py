@@ -4,11 +4,12 @@ from collections.abc import AsyncIterator
 
 import fakeredis.aioredis
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.infrastructure import models  # noqa: F401  (register tables)
-from app.infrastructure.db import Base
+from app.infrastructure.db import Base, get_session
 
 
 @pytest.fixture
@@ -25,6 +26,23 @@ async def db_session() -> AsyncIterator[AsyncSession]:
     async with factory() as session:
         yield session
     await engine.dispose()
+
+
+@pytest.fixture
+async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
+    """AsyncClient bound to the app with the test DB session injected."""
+    from app.main import create_app
+
+    app = create_app()
+
+    async def _override() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = _override
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture

@@ -1,0 +1,32 @@
+"""Domain ports (Protocols) implemented by infrastructure adapters."""
+
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Protocol
+
+from app.domain.flights import Flight, FlightStatus
+
+
+class FlightRepository(Protocol):
+    async def search(
+        self, origin: str | None, destination: str | None, day: date | None
+    ) -> list[Flight]: ...
+
+    async def get(self, flight_id: str) -> Flight | None: ...
+
+    async def update_status(self, flight_id: str, status: FlightStatus) -> Flight | None: ...
+
+
+class SeatLockStore(Protocol):
+    """Redis-backed temporary seat locks (implemented in Phase 2)."""
+
+
+class EventPublisher(Protocol):
+    """Fan-out of realtime events (implemented in P1.3)."""
+
+    async def publish(self, channel: str, event: dict[str, object]) -> None: ...
+
+
+class Clock(Protocol):
+    def now(self) -> datetime: ...
