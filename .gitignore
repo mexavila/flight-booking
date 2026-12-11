@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Env
+.env
+.env.local
+
+# Test reports (keep the folder via its own .gitignore)
+tests/reports/*
+!tests/reports/.gitignore
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
