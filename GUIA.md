@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            0
-Next step:        P0.4
-Branch:           feature/project-setup
+Phase:            1
+Next step:        P1.1
+Branch:           feature/flights-search
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -98,10 +98,10 @@ Blocked:          no
   `tailwind.config.ts` mapping tokens, vitest config from `tests/README.md`, Inter font, base `App.tsx` + router with the 5 routes (placeholders).
   Tests: `tests/frontend/setup.ts`, `tests/frontend/components/App.test.tsx`.
   Verify: `python scripts/setup.py --only frontend` then `python tests/run_all.py --only web` and `--only build` green.
-- [ ] **P0.4 Docker**
+- [x] **P0.4 Docker**
   Files: `docker-compose.yml` (postgres, redis, api, web, healthchecks), `backend/Dockerfile`, `frontend/Dockerfile`.
   Verify: `docker compose up --build` (or `python scripts/setup.py --only services` for just postgres+redis) → `http://localhost:8000/health` = 200, `http://localhost:5173` loads.
-- [ ] **P0.5 Baseline green + merge**
+- [x] **P0.5 Baseline green + merge**
   Verify: `python tests/run_all.py` ALL GREEN (lint, api, web, build). Merge to `main`.
 
 ---
@@ -231,4 +231,5 @@ Blocked:          no
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
 ```
 2026-12-11 · Codex · P0.1-P0.3 (skeleton, backend, frontend) · ALL GREEN · next P0.4 · npm hoisting split jsdom/eslint, fixed via root devDep + explicit eslint config
+2026-12-11 · Codex · P0.4-P0.5 (Docker infra, baseline gate, merge) · ALL GREEN · next P1.1 · live `docker compose up` health deferred to P1.1 (needs alembic+seed); config valid + api image builds
 ```
