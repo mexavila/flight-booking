@@ -30,10 +30,10 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            0
-Next step:        P0.1
-Branch:           (none yet)
-Last full green:  never
-Last updated:     (date) by (tool/model)
+Next step:        P0.4
+Branch:           feature/project-setup
+Last full green:  2026-12-11 (lint, api, web, build)
+Last updated:     2026-12-11 by Codex
 Blocked:          no
 ```
 
@@ -83,17 +83,17 @@ Blocked:          no
 
 ---
 ## 5. PHASE 0 — Setup · branch `feature/project-setup`
-- [ ] **P0.1 Repo skeleton**
+- [x] **P0.1 Repo skeleton**
   If `docs/enunciado.pdf` exists it is the original statement (this guide is its executable breakdown).
   Files: `.gitignore` (python, node, env, `tests/reports/*` kept via its own .gitignore), `.env.example`, `README.md` (stub), empty `shared/.gitkeep`.
   Verify: tree matches AGENTS.md §5.
-- [ ] **P0.2 Backend scaffold**
+- [x] **P0.2 Backend scaffold**
   Files: `backend/pyproject.toml` (pytest config from `tests/README.md`, ruff, mypy strict), `backend/requirements.txt`
   (fastapi, uvicorn[standard], pydantic-settings, sqlalchemy[asyncio], asyncpg, alembic, redis, aiosqlite, pytest, pytest-asyncio, pytest-cov, httpx, fakeredis[lua], ruff, mypy, locust),
   `backend/app/{main.py,config.py}` + empty packages `domain/ application/ infrastructure/ api/`, `GET /health`.
   Tests: `tests/backend/conftest.py`, `tests/backend/integration/test_health.py`.
   Verify: `python scripts/setup.py --only backend` then `python tests/run_all.py --only api` green.
-- [ ] **P0.3 Frontend scaffold**
+- [x] **P0.3 Frontend scaffold**
   Files: Vite React TS in `frontend/` (deps: react-router-dom, @tanstack/react-query, tailwindcss, postcss, autoprefixer, vitest, jsdom, @testing-library/{react,jest-dom,user-event}, eslint, typescript, openapi-typescript), Tailwind, `src/styles/index.css` with ALL tokens from `.agents/design/design-system.md`,
   `tailwind.config.ts` mapping tokens, vitest config from `tests/README.md`, Inter font, base `App.tsx` + router with the 5 routes (placeholders).
   Tests: `tests/frontend/setup.ts`, `tests/frontend/components/App.test.tsx`.
@@ -230,5 +230,5 @@ Blocked:          no
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
 ```
-(no sessions yet)
+2026-12-11 · Codex · P0.1-P0.3 (skeleton, backend, frontend) · ALL GREEN · next P0.4 · npm hoisting split jsdom/eslint, fixed via root devDep + explicit eslint config
 ```

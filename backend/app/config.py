@@ -1,0 +1,29 @@
+"""Application configuration loaded from environment / .env files."""
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_ENV_FILES = (str(Path(__file__).resolve().parent.parent.parent / ".env"), ".env")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=_ENV_FILES, extra="ignore")
+
+    database_url: str = "postgresql+asyncpg://flight:flight@localhost:5432/flight"
+    redis_url: str = "redis://localhost:6379/0"
+    lock_ttl_seconds: int = 420
+    max_seats_per_session: int = 4
+    sweeper_interval_ms: int = 1000
+    occupancy_coalesce_ms: int = 250
+    cors_origins: str = "http://localhost:5173"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

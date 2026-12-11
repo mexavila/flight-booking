@@ -18,6 +18,13 @@ import sys
 import time
 from pathlib import Path
 
+# Windows consoles default to cp1252; never crash on Unicode output from tools.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+    except (AttributeError, ValueError):
+        pass
+
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS = ROOT / "tests" / "reports"
 _VENV = ROOT / "backend" / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
@@ -56,6 +63,9 @@ def run_step(name: str, cmds: list[tuple[str, str]]) -> dict:
             stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
         )
         for line in proc.stdout:  # type: ignore[union-attr]
+            line = line.encode(sys.stdout.encoding or "utf-8", errors="replace").decode(
+                sys.stdout.encoding or "utf-8", errors="replace"
+            )
             print(line, end="")
             log.write(line)
         if proc.wait() != 0:

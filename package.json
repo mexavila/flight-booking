@@ -1,8 +1,13 @@
 {
   "name": "flight-booking",
   "private": true,
-  "workspaces": ["frontend"],
+  "workspaces": [
+    "frontend"
+  ],
   "scripts": {
     "test": "python tests/run_all.py"
+  },
+  "devDependencies": {
+    "jsdom": "^24.1.1"
   }
 }
