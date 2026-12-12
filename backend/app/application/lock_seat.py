@@ -8,6 +8,7 @@ flight cannot be locked.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Protocol
 
 from app.config import get_settings
 from app.domain.errors import NotFound
@@ -32,6 +33,12 @@ from app.domain.seats import is_valid_seat
 from app.infrastructure.redis_broker import RedisEventBroker
 
 
+class OccupancyNotifier(Protocol):
+    """Requests a coalesced `flight.occupancy` broadcast (optional collaborator)."""
+
+    def schedule(self, flight_id: str) -> None: ...
+
+
 class LockSeat:
     def __init__(
         self,
@@ -40,12 +47,14 @@ class LockSeat:
         broker: RedisEventBroker,
         ttl_seconds: int | None = None,
         max_seats: int | None = None,
+        occupancy: OccupancyNotifier | None = None,
     ) -> None:
         self._flights = flights
         self._locks = locks
         self._broker = broker
         self._ttl = ttl_seconds if ttl_seconds is not None else get_settings().lock_ttl_seconds
         self._max = max_seats if max_seats is not None else get_settings().max_seats_per_session
+        self._occupancy = occupancy
 
     async def execute(self, flight_id: str, seat: str, session_id: str) -> int:
         flight = await self._require_bookable(flight_id)
@@ -65,7 +74,12 @@ class LockSeat:
             "seat.locked",
             {"seat": seat, "locked_until": _iso(expires)},
         )
+        self._notify(flight.id)
         return expires
+
+    def _notify(self, flight_id: str) -> None:
+        if self._occupancy is not None:
+            self._occupancy.schedule(flight_id)
 
     async def _require_bookable(self, flight_id: str) -> Flight:
         flight = await self._flights.get(flight_id)
@@ -93,6 +107,7 @@ class LockSeat:
         except NotOwner:
             raise NotOwnerError("No eres el dueño de este bloqueo") from None
         await self._broker.publish(flight.id, "seat.released", {"seat": seat, "reason": "manual"})
+        self._notify(flight.id)
 
 
 def _iso(ms: int) -> str:

@@ -5,9 +5,9 @@ from __future__ import annotations
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from app.api.deps import LockSeatDep, ReleaseSeatDep, SeatMapDep
+from app.api.deps import LockSeatDep, OccupancyDep, ReleaseSeatDep, SeatMapDep
 from app.api.schemas import ErrorBody
-from app.api.seat_schemas import SeatMapDTO
+from app.api.seat_schemas import OccupancyDTO, SeatMapDTO
 
 router = APIRouter(prefix="/api/flights", tags=["seats"])
 
@@ -35,6 +35,21 @@ async def get_seats(
 ) -> SeatMapDTO:
     snapshot = await use_case.execute(flight_id, x_session_id)
     return SeatMapDTO.from_snapshot(snapshot)
+
+
+@router.get(
+    "/{flight_id}/occupancy",
+    response_model=OccupancyDTO,
+    responses={404: {"model": ErrorBody}},
+)
+async def get_occupancy(flight_id: str, use_case: OccupancyDep) -> OccupancyDTO:
+    occupancy = await use_case.execute(flight_id)
+    return OccupancyDTO(
+        available=occupancy.available,
+        locked=occupancy.locked,
+        booked=occupancy.booked,
+        total=occupancy.total,
+    )
 
 
 @router.post(

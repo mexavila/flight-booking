@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.confirm_booking import ConfirmBooking
 from app.application.get_booking import GetBooking
 from app.application.get_flight import GetFlight
+from app.application.get_occupancy import GetOccupancy
 from app.application.get_seat_map import BookedProvider, GetSeatMap, SeqProvider
 from app.application.lock_seat import LockSeat
+from app.application.occupancy_publisher import OccupancyPublisher, TotalProvider
 from app.application.release_seat import ReleaseSeat
 from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
@@ -54,6 +56,31 @@ def get_booked_provider(session: SessionDep) -> BookedProvider:
     return SqlBookedSeatsProvider(session)
 
 
+def get_flight_total_provider(session: SessionDep) -> TotalProvider:
+    repo = SqlFlightRepository(session)
+
+    async def _total(flight_id: str) -> int:
+        flight = await repo.get(flight_id)
+        return flight.total_seats if flight else 0
+
+    return _total
+
+
+def get_occupancy_publisher(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> OccupancyPublisher:
+    return OccupancyPublisher(
+        lock_store,
+        broker,
+        get_booked_provider(session),
+        get_flight_total_provider(session),
+        get_settings().occupancy_coalesce_ms,
+    )
+
+
+OccupancyPublisherDep = Annotated[OccupancyPublisher, Depends(get_occupancy_publisher)]
+
+
 def get_seat_map(
     session: SessionDep,
     lock_store: LockStoreDep,
@@ -71,9 +98,12 @@ SeatMapDep = Annotated[GetSeatMap, Depends(get_seat_map)]
 
 
 def get_lock_seat(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+    session: SessionDep,
+    lock_store: LockStoreDep,
+    broker: BrokerDep,
+    occupancy: OccupancyPublisherDep,
 ) -> LockSeat:
-    return LockSeat(SqlFlightRepository(session), lock_store, broker)
+    return LockSeat(SqlFlightRepository(session), lock_store, broker, occupancy=occupancy)
 
 
 def get_release_seat(
@@ -105,6 +135,15 @@ def get_get_booking(session: SessionDep) -> GetBooking:
 ConfirmBookingDep = Annotated[ConfirmBooking, Depends(get_confirm_booking)]
 GetBookingDep = Annotated[GetBooking, Depends(get_get_booking)]
 
+
+def get_occupancy(session: SessionDep, lock_store: LockStoreDep) -> GetOccupancy:
+    return GetOccupancy(
+        SqlFlightRepository(session), lock_store, SqlBookedSeatsProvider(session)
+    )
+
+
+OccupancyDep = Annotated[GetOccupancy, Depends(get_occupancy)]
+
 __all__ = [
     "SessionDep",
     "BrokerDep",
@@ -117,6 +156,7 @@ __all__ = [
     "ReleaseSeatDep",
     "ConfirmBookingDep",
     "GetBookingDep",
+    "OccupancyDep",
 ]
 
 

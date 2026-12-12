@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            4
-Next step:        P4.1
+Next step:        P4.3
 Branch:           feature/occupancy-dashboard
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -182,9 +182,9 @@ Blocked:          no
 
 ---
 ## 9. PHASE 4 — Occupancy dashboard (US4) · branch `feature/occupancy-dashboard`
-- [ ] **P4.1 Occupancy use case + endpoint**
+- [x] **P4.1 Occupancy use case + endpoint**
   Files: `GetOccupancy`, `GET /api/flights/{id}/occupancy` → `{available, locked, booked, total}`. Tests: unit + integration (counts after lock/release/book).
-- [ ] **P4.2 Occupancy events**
+- [x] **P4.2 Occupancy events**
   Files: emit `flight.occupancy` after every seat event, coalesced ≤ `OCCUPANCY_COALESCE_MS`. Tests: burst of 20 events → ≤ few occupancy messages and the last one is correct.
 - [ ] **P4.3 Frontend dashboard**
   Files: `features/dashboard/{OccupancyDashboard,Stat,useOccupancy}`, page `/dashboard/:id`, progress bar by state (seat colors), link from seat map.
@@ -251,4 +251,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P3.5 (booking race: 2 sessions same seat=1 row, 410 after expiry, cross-session lock, parallel distinct seats) · ALL GREEN 127 tests · race 3x stable ... next P3.6
 2026-12-11 · Codex · P3.6 (checkout form+validation, ticket view, pages, Spanish error messages, 410/402 flows) · ALL GREEN, 25 web tests · next P3.7 · mypy now clean across 48 files
 2026-12-11 · Codex · P3.7 gate (two-tab booked check replaced by automated equivalent: test_confirm_broadcasts_seat_booked_to_clients + frontend seat.booked test) · ALL GREEN 128 api tests · merged to main · next P4.1
+2026-12-11 · Codex · P4.1+P4.2 (GetOccupancy + endpoint, coalesced OccupancyPublisher wired into LockSeat) · ALL GREEN 138 tests · next P4.3 · fakeredis get_message unreliable; used a background listen() collector · burst asserts ≤5 msgs + correct final state
 ```
