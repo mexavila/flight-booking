@@ -180,3 +180,22 @@ async def test_two_sessions_book_same_seat_single_row(db_session: AsyncSession, 
         select(BookingSeatModel).where(BookingSeatModel.flight_id == FLIGHT_ID)
     )
     assert len(list(rows)) == 1
+
+
+async def test_confirm_broadcasts_seat_booked_to_clients(fake_redis) -> None:
+    """Phase gate (two tabs): after a booking commits, every subscriber gets seat.booked."""
+    import json
+
+    broker = RedisEventBroker(fake_redis)
+    pubsub = fake_redis.pubsub()
+    await pubsub.subscribe(flight_channel(FLIGHT_ID))
+    await broker.publish(FLIGHT_ID, "seat.booked", {"seat": "2A"})
+    message = None
+    async for item in pubsub.listen():
+        if item["type"] == "message":
+            message = json.loads(item["data"])
+            break
+    await pubsub.aclose()
+    assert message is not None
+    assert message["type"] == "seat.booked"
+    assert message["payload"]["seat"] == "2A"

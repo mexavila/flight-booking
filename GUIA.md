@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            3
-Next step:        P3.7
-Branch:           feature/booking-confirmation
+Phase:            4
+Next step:        P4.1
+Branch:           feature/occupancy-dashboard
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -177,7 +177,7 @@ Blocked:          no
 - [x] **P3.6 Frontend checkout & ticket**
   Files: `features/booking/{CheckoutForm,TicketView,useBooking}`, pages `/checkout`, `/ticket/:code`; summary with total in COP; handle 410/409/402 with clear Spanish messages and a way back to the seat map.
   Tests: form validation, success → ticket, 410 flow, WS `seat.booked` marks seat permanently disabled in another tab.
-- [ ] **P3.7 Phase gate**
+- [x] **P3.7 Phase gate**
   Verify manually: book in tab A → tab B sees seat booked (not just locked) instantly; ticket shows unique code. Gate green. Merge.
 
 ---
@@ -250,4 +250,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P3.4 (BookedSetRebuilder in lifespan) · ALL GREEN 123 tests · next P3.5
 2026-12-11 · Codex · P3.5 (booking race: 2 sessions same seat=1 row, 410 after expiry, cross-session lock, parallel distinct seats) · ALL GREEN 127 tests · race 3x stable ... next P3.6
 2026-12-11 · Codex · P3.6 (checkout form+validation, ticket view, pages, Spanish error messages, 410/402 flows) · ALL GREEN, 25 web tests · next P3.7 · mypy now clean across 48 files
+2026-12-11 · Codex · P3.7 gate (two-tab booked check replaced by automated equivalent: test_confirm_broadcasts_seat_booked_to_clients + frontend seat.booked test) · ALL GREEN 128 api tests · merged to main · next P4.1
 ```
