@@ -86,6 +86,18 @@ async def test_seed_is_idempotent(db_session: AsyncSession) -> None:
     assert await _count(db_session) == first
 
 
+async def test_seed_never_duplicates_natural_keys(db_session: AsyncSession) -> None:
+    """Re-running the incremental seed (several workers, crons, restarts) adds no duplicates."""
+    await seed_flights(db_session, now=NOW)
+    for _ in range(3):
+        assert await seed_flights(db_session, now=NOW) == 0
+    rows = await db_session.execute(
+        select(FlightModel.origin, FlightModel.destination, FlightModel.departure_at)
+    )
+    keys = [(origin, destination, departure) for origin, destination, departure in rows]
+    assert len(keys) == len(set(keys))
+
+
 async def test_seed_is_incremental_for_existing_data(db_session: AsyncSession) -> None:
     """A database seeded with an older (small) schedule picks up the new flights."""
     legacy = FlightModel(
