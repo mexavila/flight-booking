@@ -17,7 +17,9 @@ export function SeatSummary({
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="text-base font-semibold text-brand-900">Tu selección</h2>
-      {mine.length === 0 ? (
+      {flight.status === "DEPARTED" ? (
+        <Button disabled>No disponible</Button>
+      ) : mine.length === 0 ? (
         <p className="text-sm text-text-muted">Aún no has seleccionado asientos.</p>
       ) : (
         <>

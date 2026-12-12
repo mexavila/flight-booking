@@ -44,9 +44,11 @@ export function SeatMap({ flight, onSeatClick }: SeatMapProps) {
       return;
     }
     if (event.type === "flight.resync") {
-      // Admin reset/bulk: discards deltas and refetches the authoritative snapshot.
       seqRef.current = 0;
       void queryClient.invalidateQueries({ queryKey: key });
+      if (event.payload.reason === "departed") {
+        void queryClient.invalidateQueries({ queryKey: ["flight", flight.id] });
+      }
       return;
     }
     if (event.seq > seqRef.current + 1) {
@@ -116,7 +118,7 @@ export function SeatMap({ flight, onSeatClick }: SeatMapProps) {
               <span key={seat.seat} className={index === aisle ? "ml-6" : undefined}>
                 <Seat
                   seat={seat.seat}
-                  state={visualFor(seat)}
+                  state={flight.status === "DEPARTED" ? "DISABLED" : visualFor(seat)}
                   onClick={onSeatClick}
                   countdown={seat.mine && seat.locked_until ? seat.locked_until : undefined}
                   flash={flash === seat.seat}

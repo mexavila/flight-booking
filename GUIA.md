@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            8
-Next step:        P8.7
+Next step:        P8.8
 Branch:           feature/departed-status
-Last full green:  2026-12-12 (lint, api 292 tests @ 94.15% cov, web 60 tests, build)
+Last full green:  2026-12-12 (lint, api 292 tests @ 94.15% cov, web 68 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
@@ -237,7 +237,7 @@ Blocked:          no
 - [x] **P8.4 Transition + scheduler** — `MarkFlightDeparted` use case (repo `mark_departed_if_active` compare-and-set, lock cleanup, simulation stop, events `flight.updated` + `flight.resync{departed}` + `flight.occupancy`); `FlightDepartureScheduler` in lifespan with startup catch-up and `DEPARTURE_CHECK_INTERVAL_MS`. Tests with fake clock (poll, no sleeps): flips once and emits events, locks cleared, two schedulers in parallel → exactly one publish, restart catch-up, CANCELLED untouched, delay respected.
 - [x] **P8.5 Seed & demo data** — seed includes: flights earlier today (already departed), flights later today and next days, and **two demo flights `DEMO-SOON` departing ~2 and ~5 minutes after seeding** (recreated on every `make seed`). Tests: seed idempotent and produces the three cases.
 - [x] **P8.6 API & types** — DTOs/validation with `DEPARTED`, `FLIGHT_DEPARTED` mapping, OpenAPI/`make types` regenerated, `.env.example`. Tests: REST errors; WS client on `/ws/flights` receives `flight.updated` DEPARTED and a client on `/ws/flights/{id}` receives `flight.resync`.
-- [ ] **P8.7 Frontend** — `formatBogota` util used in list, seat map header, checkout and ticket; default search date = today in Bogotá; badge "Ya salió"; disabled CTA; read-only seat map + banner; checkout `FLIGHT_DEPARTED` flow; list updates live from `flight.updated` with no reload; handle `flight.resync{departed}`. Tests: badge/CTA, banner and disabled seats, live list update, checkout error, date util edge cases.
+- [x] **P8.7 Frontend** — `formatBogota` util used in list, seat map header, checkout and ticket; default search date = today in Bogotá; badge "Ya salió"; disabled CTA; read-only seat map + banner; checkout `FLIGHT_DEPARTED` flow; list updates live from `flight.updated` with no reload; handle `flight.resync{departed}`. Tests: badge/CTA, banner and disabled seats, live list update, checkout error, date util edge cases.
 - [ ] **P8.8 Admin support** *(only if the admin panel exists)* — manual status `DEPARTED` allowed (terminal); PATCH to any other status on a departed flight → `409 FLIGHT_DEPARTED`; new `POST /api/admin/flights/{id}/reschedule {minutes_from_now:1..1440}` (departure = now + N, delay 0, status SCHEDULED, emits `flight.updated`; allowed also on DEPARTED flights so tests can be repeated) and admin buttons "Salir en 1 / 2 / 5 min". Tests: rules + event. If the admin panel is absent: note in §14.
 - [ ] **P8.9 Regression, docs, gate** — end-to-end tests (two WS clients: lock held by A, flight departs → A's lock disappears, B's list flips, A's confirm → 409). README section "Estado 'Ya salió'" with the manual script below; architecture.md (time as source of truth, two layers, compare-and-set); ia.md/ai-log; scaling.md note (scheduler per instance is safe thanks to CAS; at scale replace polling with a Redis ZSET of departures). Full gate ALL GREEN → merge.
 
@@ -313,4 +313,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P8.4 (departure CAS transition, lock cleanup, simulator stop, flight.updated/flight.resync/flight.occupancy events, startup catch-up scheduler) · ALL GREEN 287 api / 60 web, 94.08% coverage, build · next P8.5 · WebSocket-only TestClient fixtures now use an isolated lifespan to avoid real DB loop-bound pools
 2026-12-12 · Copilot SDK · P8.5 (seed includes a past-due flight for scheduler catch-up plus stable DEMO-SOON-2/-5 rows refreshed at +2/+5 minutes) · ALL GREEN 289 api / 60 web, 94.15% coverage, build · next P8.6 · seeded-flight integration tests now select regular flights when they require a future bookable case
 2026-12-12 · Copilot SDK · P8.6 (DEPARTED API DTO, REST error mapping verified, realtime status/resync assertions, regenerated OpenAPI and TypeScript contracts) · ALL GREEN 292 api / 60 web, 94.15% coverage, build · next P8.7 · Makefile unavailable on Windows; ran its equivalent export-contracts and openapi-typescript commands
+2026-12-12 · Copilot SDK · P8.7 (Bogotá formatting/default date, departed badge and disabled actions, read-only map/resync, live list update, checkout error/return flow) · ALL GREEN 292 api / 68 web, 94.15% coverage, build · next P8.8 · initial full gate exposed an unused test helper; removed it and reran all checks successfully
 ```

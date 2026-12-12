@@ -9,13 +9,14 @@ import { adminApi } from "@/lib/adminApi";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Flight } from "@/lib/api";
 
-const STATUSES: Flight["status"][] = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT"];
+const STATUSES: Flight["status"][] = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT", "DEPARTED"];
 
 const TONE: Record<Flight["status"], "success" | "warning" | "danger" | "neutral"> = {
   SCHEDULED: "success",
   DELAYED: "warning",
   CANCELLED: "danger",
   SOLD_OUT: "neutral",
+  DEPARTED: "neutral",
 };
 
 export function AdminFlightsPanel() {

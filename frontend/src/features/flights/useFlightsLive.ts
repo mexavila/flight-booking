@@ -5,7 +5,7 @@ import type { Flight, SearchParams } from "@/lib/api";
 
 export const flightsQueryKey = (params: SearchParams) => ["flights", params];
 
-const STATUSES = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT"] as const;
+const STATUSES = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT", "DEPARTED"] as const;
 
 function isStatus(value: unknown): value is Flight["status"] {
   return typeof value === "string" && (STATUSES as readonly string[]).includes(value);

@@ -34,6 +34,14 @@ describe("flights feature", () => {
     expect(onSearch).toHaveBeenCalledWith(expect.objectContaining({ destination: "MDE" }));
   });
 
+  it("defaults the search date to today's date in Bogotá", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-13T04:30:00Z"));
+    renderWithProviders(<SearchForm onSearch={vi.fn()} />);
+    expect(screen.getByLabelText(/fecha/i)).toHaveValue("2026-12-12");
+    vi.useRealTimers();
+  });
+
   it("FlightList shows empty state", () => {
     renderWithProviders(<FlightList flights={[]} isLoading={false} isError={false} />);
     expect(screen.getByText(/no hay vuelos/i)).toBeInTheDocument();
@@ -42,6 +50,17 @@ describe("flights feature", () => {
   it("FlightCard renders a delayed badge", () => {
     renderWithProviders(<FlightList flights={[{ ...flight, status: "DELAYED" }]} isLoading={false} isError={false} />);
     expect(screen.getByText(/retrasado/i)).toBeInTheDocument();
+  });
+
+  it("shows departed flights as unavailable", () => {
+    const departed = { ...flight, status: "DEPARTED" as const };
+    renderWithProviders(
+      <FlightList flights={[departed]} isLoading={false} isError={false} />,
+    );
+
+    expect(screen.getByText(/✈.*Ya salió/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /no disponible/i })).toBeDisabled();
+    expect(screen.queryByRole("link", { name: /elegir asiento/i })).not.toBeInTheDocument();
   });
 
   it("useFlightsLive patches the cache on flight.updated", async () => {
@@ -62,6 +81,28 @@ describe("flights feature", () => {
     await waitFor(() => {
       const data = client.getQueryData<Flight[]>(["flights", {}]);
       expect(data?.[0]?.status).toBe("CANCELLED");
+    });
+
+  });
+
+  it("patches the flight list to DEPARTED on flight.updated", async () => {
+    const client = makeQueryClient();
+    client.setQueryData(["flights", {}], [{ ...flight }]);
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    renderHook(() => useFlightsLive({}), { wrapper });
+    await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
+    await waitFor(() => expect(MockWebSocket.instances[0].readyState).toBe(1));
+    MockWebSocket.instances[0].emit({
+      type: "flight.updated",
+      flight_id: "f1",
+      seq: 1,
+      payload: { id: "f1", status: "DEPARTED" },
+    });
+
+    await waitFor(() => {
+      expect(client.getQueryData<Flight[]>(["flights", {}])?.[0]?.status).toBe("DEPARTED");
     });
   });
 });

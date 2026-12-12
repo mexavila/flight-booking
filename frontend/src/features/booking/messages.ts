@@ -9,6 +9,8 @@ export function bookingErrorMessage(code: string): string {
       return "El pago fue rechazado. Verifica los datos de tu tarjeta.";
     case "FLIGHT_NOT_BOOKABLE":
       return "Este vuelo ya no admite reservas.";
+    case "FLIGHT_DEPARTED":
+      return "Este vuelo ya salió. No es posible reservar.";
     default:
       return "No se pudo completar la compra. Intenta de nuevo.";
   }

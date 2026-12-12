@@ -49,6 +49,11 @@ export function SeatMapPage() {
           {formatCOP(flight.price)}
         </p>
       </Card>
+      {flight.status === "DEPARTED" && (
+        <Card className="border-border bg-border text-text-muted">
+          <p role="alert">Este vuelo ya salió. No es posible reservar.</p>
+        </Card>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-4">
           <Legend />

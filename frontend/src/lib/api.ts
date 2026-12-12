@@ -56,7 +56,7 @@ export interface Flight {
   destination: string;
   departure_at: string;
   price: number;
-  status: "SCHEDULED" | "DELAYED" | "CANCELLED" | "SOLD_OUT";
+  status: "SCHEDULED" | "DELAYED" | "CANCELLED" | "SOLD_OUT" | "DEPARTED";
   seat_rows: number;
   seat_cols: string;
   delay_minutes?: number;
