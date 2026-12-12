@@ -8,6 +8,12 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.admin.reset_flight import AdminResetFlight
+from app.application.admin.use_cases import (
+    AdminBookSeats,
+    AdminLockSeats,
+    AdminReleaseSeats,
+)
 from app.application.confirm_booking import ConfirmBooking
 from app.application.get_booking import GetBooking
 from app.application.get_flight import GetFlight
@@ -152,6 +158,49 @@ def get_occupancy(session: SessionDep, lock_store: LockStoreDep) -> GetOccupancy
 
 OccupancyDep = Annotated[GetOccupancy, Depends(get_occupancy)]
 
+
+# --- Admin (Phase 7) -----------------------------------------------------------------
+
+
+def get_admin_book(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> AdminBookSeats:
+    return AdminBookSeats(
+        SqlFlightRepository(session), SqlBookingRepository(session), lock_store, broker
+    )
+
+
+def get_admin_lock(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> AdminLockSeats:
+    return AdminLockSeats(
+        SqlFlightRepository(session),
+        SqlBookingRepository(session),
+        lock_store,
+        broker,
+        max_ttl_seconds=get_settings().admin_lock_ttl_max_seconds,
+    )
+
+
+def get_admin_release(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> AdminReleaseSeats:
+    return AdminReleaseSeats(SqlFlightRepository(session), lock_store, broker)
+
+
+def get_admin_reset(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> AdminResetFlight:
+    return AdminResetFlight(
+        SqlFlightRepository(session), SqlBookingRepository(session), lock_store, broker
+    )
+
+
+AdminBookDep = Annotated[AdminBookSeats, Depends(get_admin_book)]
+AdminLockDep = Annotated[AdminLockSeats, Depends(get_admin_lock)]
+AdminReleaseDep = Annotated[AdminReleaseSeats, Depends(get_admin_release)]
+AdminResetDep = Annotated[AdminResetFlight, Depends(get_admin_reset)]
+
 __all__ = [
     "SessionDep",
     "BrokerDep",
@@ -165,6 +214,10 @@ __all__ = [
     "ConfirmBookingDep",
     "GetBookingDep",
     "OccupancyDep",
+    "AdminBookDep",
+    "AdminLockDep",
+    "AdminReleaseDep",
+    "AdminResetDep",
 ]
 
 

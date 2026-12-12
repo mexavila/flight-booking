@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            7
-Next step:        P7.4
+Next step:        P7.5
 Branch:           feature/admin-panel
-Last full green:  2026-12-11 (lint, api 203 tests @ 94.38% cov, web 35 tests, build)
+Last full green:  2026-12-11 (lint, api 218 tests @ 95.43% cov, web 35 tests, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
 ```
@@ -218,7 +218,7 @@ Blocked:          no
 - [x] **P7.1 Admin guard & config** — settings `ADMIN_ENABLED`, `ADMIN_TOKEN`; `require_admin` dependency; CORS header; `.env.example`. Tests: no token → 401, wrong → 401, ok → 200, disabled → 404, constant-time compare used.
 - [x] **P7.2 Flight status (delay + auto SOLD_OUT)** — migration `delay_minutes` (if missing); extend `PATCH …/status`; auto SOLD_OUT/back rules; emit `flight.updated` to `flights` + `flight:{id}`. Tests: validation (DELAYED needs minutes), each status, WS client on `/ws/flights` receives the event.
 - [x] **P7.3 Admin use cases** — `application/admin/`: `AdminBookSeats`, `AdminLockSeats`, `AdminReleaseSeats`, `AdminResetFlight`, `SeatSelectorResolver` (random/first/all among AVAILABLE); migration `bookings.source`. Race-safe: on `IntegrityError` fall back to per-seat inserts and skip duplicates. Tests (fake ports): applied/skipped, force, selector modes, booked never overridden, sold-out auto, reset.
-- [ ] **P7.4 Admin REST** — `api/admin.py` per contract, DTOs, error mapping. Tests: each endpoint + WS events observed by a second client with increasing `seq`.
+- [x] **P7.4 Admin REST** — `api/admin.py` per contract, DTOs, error mapping. Tests: each endpoint + WS events observed by a second client with increasing `seq`.
 - [ ] **P7.5 Resync & forced release** — `flight.resync` event, `reason:"forced"`; regenerate shared types (`make types`); frontend hooks handle both. Tests: backend emits; hook refetches on resync.
 - [ ] **P7.6 Demand simulation** — service + start/stop/list endpoints + lifespan cleanup; modes book/lock/mixed; stops at sold out. Tests with tiny interval (poll, no sleeps): events flow, stop works, one per flight, shutdown cancels.
 - [ ] **P7.7 Admin shell (frontend)** — routes `/admin` and `/admin/flights/:id`; token gate (`sessionStorage`, never localStorage; clear button); `lib/adminApi.ts` adds `X-Admin-Token`; handle 401/404 with clear Spanish messages; no link from public nav. Tests: gate, 401 flow.
@@ -285,4 +285,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P7.1 (ADMIN_ENABLED/ADMIN_TOKEN settings, `verify_admin_token` + `require_admin_token`, CORS header, .env.example/.env/compose) · ALL GREEN 167 tests 96.50% · next P7.2 · old tests calling the admin PATCH now send the token (new auth is correct, tests were outdated) · test helper `require_admin_token()` misused Depends defaults; switched to testing the pure policy `verify_admin_token`
 2026-12-11 · Codex · P7.2 (migration 0002 delay_minutes + 0003 bookings.source, Flight.effective_departure_at, delay validation, dual-channel flight.updated) · ALL GREEN 181 tests · next P7.3 · older tests posting DELAYED without minutes updated (new rule is correct)
 2026-12-11 · Codex · P7.3 (SeatSelectorResolver, AdminBookSeats/AdminLockSeats/AdminReleaseSeats/AdminResetFlight, port additions release_any/clear_all_locks/delete_for_flight, bookings.source) · ALL GREEN 203 tests 94.38% cov · next P7.4 · race fallback: batch IntegrityError → per-seat retry skipping duplicates
+2026-12-11 · Codex · P7.4 (admin REST: book/lock/release/reset + selector DTO validation, admin result shapes) · ALL GREEN 218 tests 95.43% cov · next P7.5 · router prefix unified to /api/admin (status path unchanged)
 ```
