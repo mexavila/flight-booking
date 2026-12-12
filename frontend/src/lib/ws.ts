@@ -96,3 +96,9 @@ export function wsFlightsUrl(): string {
   const base = import.meta.env.VITE_WS_URL ?? "ws://localhost:8000";
   return `${base}/ws/flights`;
 }
+
+export function flightSeatWsUrl(flightId: string): string {
+  const base = import.meta.env.VITE_WS_URL ?? "ws://localhost:8000";
+  const session = sessionStorage.getItem("fb_session_id") ?? "anonymous";
+  return `${base}/ws/flights/${flightId}?session_id=${encodeURIComponent(session)}`;
+}

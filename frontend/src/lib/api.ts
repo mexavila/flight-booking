@@ -67,6 +67,28 @@ export interface SearchParams {
   date?: string;
 }
 
+export type SeatState = "AVAILABLE" | "LOCKED" | "BOOKED";
+
+export interface SeatDto {
+  seat: string;
+  state: SeatState;
+  locked_until: string | null;
+  mine: boolean;
+}
+
+export interface OccupancyDto {
+  available: number;
+  locked: number;
+  booked: number;
+  total: number;
+}
+
+export interface SeatMapDto {
+  seats: SeatDto[];
+  occupancy: OccupancyDto;
+  seq: number;
+}
+
 export const api = {
   searchFlights: (params: SearchParams): Promise<Flight[]> => {
     const query = new URLSearchParams();
@@ -77,4 +99,12 @@ export const api = {
     return request<Flight[]>(`/api/flights${qs ? `?${qs}` : ""}`);
   },
   getFlight: (id: string): Promise<Flight> => request<Flight>(`/api/flights/${id}`),
+  getSeats: (flightId: string): Promise<SeatMapDto> =>
+    request<SeatMapDto>(`/api/flights/${flightId}/seats`),
+  lockSeat: (flightId: string, seat: string): Promise<{ expires_at_ms: number }> =>
+    request<{ expires_at_ms: number }>(`/api/flights/${flightId}/seats/${seat}/lock`, {
+      method: "POST",
+    }),
+  releaseSeat: (flightId: string, seat: string): Promise<void> =>
+    request<void>(`/api/flights/${flightId}/seats/${seat}/lock`, { method: "DELETE" }),
 };

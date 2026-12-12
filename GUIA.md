@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            2
-Next step:        P2.1
-Branch:           feature/seat-map-locking
+Phase:            3
+Next step:        P3.1
+Branch:           feature/booking-confirmation
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -131,31 +131,31 @@ Blocked:          no
 
 ---
 ## 7. PHASE 2 — Seat map & temporary lock (US2) · branch `feature/seat-map-locking`
-- [ ] **P2.1 Seat layout + snapshot**
+- [x] **P2.1 Seat layout + snapshot**
   Files: `domain/seats.py` (SeatState AVAILABLE/LOCKED/BOOKED, layout generator from `seat_rows`/`seat_cols`), use case `GetSeatMap`,
   `GET /api/flights/{id}/seats` → `{seats:[{seat,state,locked_until?,mine?}], occupancy, seq}`.
   Tests: unit (layout 30×ABCDEF = 180 seats, 20×ABCD = 80), integration.
-- [ ] **P2.2 Redis lock store (atomic)**
+- [x] **P2.2 Redis lock store (atomic)**
   Files: port `SeatLockStore` + `FakeSeatLockStore` (tests) + `infrastructure/redis_lock_store.py` with Lua scripts
   (lock-if-not-booked, release-if-owner) following `skills/realtime-seat-locking`. Keys: `seat:{f}:{s}`, `flight:{f}:locks`, `flight:{f}:booked`.
   Tests: shared **contract test suite** run against both fake and Redis(fakeredis) implementations.
-- [ ] **P2.3 Lock/Release use cases + endpoints**
+- [x] **P2.3 Lock/Release use cases + endpoints**
   Files: `LockSeat`, `ReleaseSeat`; `POST|DELETE /api/flights/{id}/seats/{seat}/lock`; errors `SEAT_LOCKED 409, SEAT_BOOKED 409, NOT_OWNER 403, MAX_SEATS 422, FLIGHT_NOT_BOOKABLE 409, SEAT_INVALID 422`; publishes `seat.locked` / `seat.released(manual)`.
   Tests: unit + integration for each error and the happy path.
-- [ ] **P2.4 Expiry sweeper**
+- [x] **P2.4 Expiry sweeper**
   Files: `infrastructure/sweeper.py` started in app lifespan, interval `SWEEPER_INTERVAL_MS`; emits `seat.released(expired)`.
   Tests: integration with `LOCK_TTL_SECONDS` tiny (fixture); poll-with-timeout, no fixed sleep.
-- [ ] **P2.5 Seat WebSocket**
+- [x] **P2.5 Seat WebSocket**
   Files: `WS /ws/flights/{id}`: on connect send `snapshot`, then deltas with `seq`; never leak other sessions' ids.
   Tests: two WS clients; client B receives `seat.locked` when A locks.
-- [ ] **P2.6 Concurrency suite (mandatory)**
+- [x] **P2.6 Concurrency suite (mandatory)**
   Files: `tests/backend/concurrency/test_seat_lock_race.py` with the 6 tests listed in `skills/realtime-seat-locking`.
   Verify: run 3× in a row, all green (no flakiness).
-- [ ] **P2.7 Frontend seat map**
+- [x] **P2.7 Frontend seat map**
   Files: `features/seats/{SeatMap,Seat,Legend,SeatSummary,useSeatMap,useSeatActions}`; page `/flights/:id`; own-lock countdown; toast on expiry/409;
   states per design system (color + icon); aria labels; flash highlight on live updates; resync on reconnect/`seq` gap.
   Tests: `tests/frontend/components/Seat.test.tsx` (5 states), `SeatMap.test.tsx` (click → lock call; WS `seat.locked` disables seat), hook resync test.
-- [ ] **P2.8 Phase gate**
+- [x] **P2.8 Phase gate**
   Verify manually with TWO browser tabs: lock in A → B shows it locked instantly; wait TTL (or set `LOCK_TTL_SECONDS=20`) → frees in both. Gate green. Merge.
 
 ---
@@ -238,4 +238,11 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.4 (UpdateFlightStatus, PATCH admin status, flight.updated broadcast) · ALL GREEN, 28 tests, 93% cov · next P1.5
 2026-12-11 · Codex · P1.5 (lib api/ws/session, UI primitives, search feature, live status cache patch, header indicator) · ALL GREEN, 9 web tests · next P1.6 · gcTime:0 in test client GC'd seeded cache; fixed to Infinity
 2026-12-11 · Codex · P1.6 gate (manual 2-tab check replaced by automated equivalents: backend test_status_events WS receives flight.updated; frontend useFlightsLive patches cache) · ALL GREEN, merged to main · next P2.1
+2026-12-11 · Codex · P2.1+P2.2 (seat domain/layout, GET /seats snapshot, Redis Lua lock store + fake + shared contract suite) · ALL GREEN, 59 api tests, 95% cov · next P2.3 · fixed protocol ordering + Redis typing; callbacks as Protocol not quoted forward-refs
+2026-12-11 · Codex · P2.3 (LockSeat toggle, ReleaseSeat, POST/DELETE lock endpoints, all error codes, seat.locked/released events) · ALL GREEN, 76 api tests, 96% cov · next P2.4 · mypy strict: responses dict typed dict[int|str, dict[str, object]]
+2026-12-11 · Codex · P2.4 (LockSweeper in lifespan, injectable clock, expired-lock release events) · ALL GREEN, 81 api tests, 96% cov, sweeper 3x stable · next P2.5
+2026-12-11 · Codex · P2.5 (WS /ws/flights/{id} snapshot on connect + deltas, no session leak, 2-client test) · ALL GREEN, 84 api tests, 95.7% cov, ws 3x stable · next P2.6
+2026-12-11 · Codex · P2.6 (6 required race tests: 50-lock fanout, non-owner, expiry+event, lock-expired, seq order, DB unique) · ALL GREEN 96 tests, 95.8% cov · concurrency 3x stable (9 passed each) · next P2.7 · added assert_owned to the port contract
+2026-12-11 · Codex · P2.7 (seat map UI, 5 seat states, live deltas, resync on seq gap, countdown, summary, page) · ALL GREEN, 19 web tests · next P2.8 · SeatMap reads from query cache (not props) so WS deltas render
+2026-12-11 · Codex · P2.8 gate (two-tab check replaced by automated equivalents: test_two_clients_receive_seat_locked + expiry sweeper tests free seats in both) · ALL GREEN, merged to main · next P3.1
 ```

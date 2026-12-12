@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.infrastructure import models  # noqa: F401  (register tables)
 from app.infrastructure.db import Base, get_session
+from app.infrastructure.redis_lock_store import RedisSeatLockStore
 
 
 @pytest.fixture
@@ -37,14 +38,28 @@ async def redis_client() -> AsyncIterator[fakeredis.aioredis.FakeRedis]:
 
 
 @pytest.fixture
+async def fake_redis() -> AsyncIterator[fakeredis.aioredis.FakeRedis]:
+    """Alias kept for readable test dependencies."""
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    yield client
+    await client.aclose()
+
+
+@pytest.fixture
+def lock_store(fake_redis: fakeredis.aioredis.FakeRedis) -> RedisSeatLockStore:
+    return RedisSeatLockStore(fake_redis, max_seats_per_session=4)
+
+
+@pytest.fixture
 async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     """AsyncClient bound to the app with the test DB session and a fakeredis broker."""
-    from app.api.deps import get_broker
+    from app.api.deps import get_broker, get_lock_store
     from app.infrastructure.redis_broker import RedisEventBroker
     from app.main import create_app
 
     app = create_app()
     fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    store = RedisSeatLockStore(fake, max_seats_per_session=4)
 
     async def _override() -> AsyncIterator[AsyncSession]:
         yield db_session
@@ -52,8 +67,12 @@ async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     def _broker() -> RedisEventBroker:
         return RedisEventBroker(fake)
 
+    def _store() -> RedisSeatLockStore:
+        return store
+
     app.dependency_overrides[get_session] = _override
     app.dependency_overrides[get_broker] = _broker
+    app.dependency_overrides[get_lock_store] = _store
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

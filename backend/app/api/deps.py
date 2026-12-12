@@ -9,11 +9,18 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.get_flight import GetFlight
+from app.application.get_seat_map import BookedProvider, GetSeatMap, SeqProvider
+from app.application.lock_seat import LockSeat
+from app.application.release_seat import ReleaseSeat
 from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
+from app.config import get_settings
+from app.domain.lock_store import SeatLockStore
+from app.infrastructure.booked_seats import SqlBookedSeatsProvider
 from app.infrastructure.db import get_session
 from app.infrastructure.flight_repository import SqlFlightRepository
 from app.infrastructure.redis_broker import RedisEventBroker
+from app.infrastructure.redis_lock_store import RedisSeatLockStore
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
@@ -23,6 +30,56 @@ def get_broker(request: Request) -> RedisEventBroker:
 
 
 BrokerDep = Annotated[RedisEventBroker, Depends(get_broker)]
+
+
+def get_lock_store(request: Request) -> SeatLockStore:
+    return RedisSeatLockStore(request.app.state.redis, get_settings().max_seats_per_session)
+
+
+LockStoreDep = Annotated[SeatLockStore, Depends(get_lock_store)]
+
+
+def get_seq_provider(broker: BrokerDep) -> SeqProvider:
+    async def _seq(flight_id: str) -> int:
+        return await broker.current_seq(flight_id)
+
+    return _seq
+
+
+def get_booked_provider(session: SessionDep) -> BookedProvider:
+    return SqlBookedSeatsProvider(session)
+
+
+def get_seat_map(
+    session: SessionDep,
+    lock_store: LockStoreDep,
+    broker: BrokerDep,
+) -> GetSeatMap:
+    return GetSeatMap(
+        SqlFlightRepository(session),
+        lock_store,
+        get_booked_provider(session),
+        get_seq_provider(broker),
+    )
+
+
+SeatMapDep = Annotated[GetSeatMap, Depends(get_seat_map)]
+
+
+def get_lock_seat(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> LockSeat:
+    return LockSeat(SqlFlightRepository(session), lock_store, broker)
+
+
+def get_release_seat(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> ReleaseSeat:
+    return ReleaseSeat(SqlFlightRepository(session), lock_store, broker)
+
+
+LockSeatDep = Annotated[LockSeat, Depends(get_lock_seat)]
+ReleaseSeatDep = Annotated[ReleaseSeat, Depends(get_release_seat)]
 
 
 async def get_search_flights(session: SessionDep) -> AsyncIterator[SearchFlights]:
