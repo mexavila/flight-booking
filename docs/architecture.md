@@ -61,6 +61,27 @@ vuelo y publica `flight.resync` para que los clientes vuelvan a solicitar su sna
 en memoria, con una instancia por proceso y como máximo una simulación por vuelo en ese proceso; no se
 coordina entre workers o réplicas.
 
+## Estado automático "Ya salió" (Fase 8)
+
+`departure_at` y `delay_minutes` determinan el instante efectivo de salida. Todos los instantes se
+persisten en UTC con zona horaria; `APP_TIMEZONE=America/Bogota` rige el día de búsqueda y el formato
+que ve el usuario. La hora del servidor es la autoridad: la UI informa el estado, pero no decide si una
+operación se puede reservar.
+
+La protección opera en dos capas:
+
+1. `EnsureFlightBookable` comprueba cada operación de escritura frente al instante efectivo; por eso un
+   bloqueo o una confirmación rechaza `FLIGHT_DEPARTED` aunque el scheduler aún no haya actualizado la fila.
+2. `FlightDepartureScheduler` hace catch-up al iniciar y revisa vuelos cada `DEPARTURE_CHECK_INTERVAL_MS`.
+   Cambia `SCHEDULED`, `DELAYED` o `SOLD_OUT` a `DEPARTED` con un compare-and-set SQL condicionado al
+   estado y a la salida/retraso observados. Solo la instancia que cambia una fila limpia los locks y
+   publica `flight.updated`, `flight.resync{reason:"departed"}` y `flight.occupancy`.
+
+El compare-and-set permite ejecutar un scheduler por instancia sin duplicar la limpieza ni los eventos.
+`CANCELLED` no pasa a `DEPARTED`; una vez marcado, el estado es terminal salvo el endpoint admin de
+pruebas `reschedule`, que fija una nueva salida futura, demora cero y estado `SCHEDULED`. Esa excepción
+no es una operación pública de producción.
+
 ### Principios SOLID aplicados
 
 | Principio | Dónde se ve |

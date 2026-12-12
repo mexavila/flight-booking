@@ -60,3 +60,10 @@ Format:
 - Output used: README, architecture, AI usage and scaling docs updated to reflect the existing Phase 7 implementation; no product code changed.
 - Problem found & my fix: README and architecture still described the project as having no authentication and the README's admin request omitted the token/delay; corrected these mismatches and documented the per-process simulation limit.
 - Time saved (est.): 20 min
+
+## 2026-12-12 — feature/departed-status — P8.9 departure regression and delivery docs
+- Tool/model: Copilot SDK in VS Code (model/version not exposed in this session)
+- Prompt (key): "Implementa P8.0 a P8.9 en feature/departed-status y luego haz merge a main y despliega en Docker."
+- Output used: Added a two-client regression for departure lock cleanup, realtime status/resync events and the `FLIGHT_DEPARTED` confirmation response; documented the manual demo, time authority, compare-and-set and scheduler scaling.
+- Problem found & my fix: The initial regression consumed the seat-map snapshot twice and waited indefinitely; stored and inspected the single initial snapshot, then reran the focused test successfully.
+- Time saved (est.): 30 min

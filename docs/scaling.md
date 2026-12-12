@@ -13,6 +13,19 @@ líder por vuelo mediante una clave con TTL, renovada mientras la simulación es
 proceso ejecutaría cada simulación y el lease expiraría si el líder cae. El código actual no implementa
 esa coordinación.
 
+## Scheduler de salidas (Fase 8)
+
+Cada instancia de API ejecuta un `FlightDepartureScheduler` con catch-up al iniciar y sondeo periódico
+(`DEPARTURE_CHECK_INTERVAL_MS`, por defecto 5000 ms). Las instancias consultan candidatos en Postgres;
+el compare-and-set por `id`, estado, `departure_at` y `delay_minutes` asegura que solo una transición
+limpia los locks y emite los eventos de salida. Por tanto, aumentar el número de instancias no multiplica
+los eventos para un mismo vuelo, aunque cada una mantenga su propio sondeo.
+
+Si el volumen de vuelos hace costoso consultar periódicamente los candidatos, se puede reemplazar el
+sondeo por un Redis ZSET de salidas efectivas próximas y mantener el compare-and-set en Postgres como
+autoridad final. La decisión futura debe preservar el catch-up tras reinicios y no convertir Redis en la
+fuente de verdad del estado del vuelo.
+
 ## Línea base (1000 usuarios concurrentes)
 - 1000 WebSockets ≈ memoria baja (decenas de KB por conexión) → una máquina de 2–4 vCPU basta.
 - 2–4 workers `uvicorn` + 1 PostgreSQL + 1 Redis. Los locks viven en Redis (O(1)); Postgres solo recibe búsquedas y confirmaciones.

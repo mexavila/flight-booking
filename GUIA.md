@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            8
-Next step:        P8.9
+Next step:        Merge feature/departed-status -> main, then Docker verification
 Branch:           feature/departed-status
-Last full green:  2026-12-12 (lint, api 302 tests @ 94.10% cov, web 69 tests, build)
+Last full green:  2026-12-12 (lint, api 303 tests @ 94.10% cov, web 69 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
@@ -239,7 +239,7 @@ Blocked:          no
 - [x] **P8.6 API & types** — DTOs/validation with `DEPARTED`, `FLIGHT_DEPARTED` mapping, OpenAPI/`make types` regenerated, `.env.example`. Tests: REST errors; WS client on `/ws/flights` receives `flight.updated` DEPARTED and a client on `/ws/flights/{id}` receives `flight.resync`.
 - [x] **P8.7 Frontend** — `formatBogota` util used in list, seat map header, checkout and ticket; default search date = today in Bogotá; badge "Ya salió"; disabled CTA; read-only seat map + banner; checkout `FLIGHT_DEPARTED` flow; list updates live from `flight.updated` with no reload; handle `flight.resync{departed}`. Tests: badge/CTA, banner and disabled seats, live list update, checkout error, date util edge cases.
 - [x] **P8.8 Admin support** *(only if the admin panel exists)* — manual status `DEPARTED` allowed (terminal); PATCH to any other status on a departed flight → `409 FLIGHT_DEPARTED`; new `POST /api/admin/flights/{id}/reschedule {minutes_from_now:1..1440}` (departure = now + N, delay 0, status SCHEDULED, emits `flight.updated`; allowed also on DEPARTED flights so tests can be repeated) and admin buttons "Salir en 1 / 2 / 5 min". Tests: rules + event. If the admin panel is absent: note in §14.
-- [ ] **P8.9 Regression, docs, gate** — end-to-end tests (two WS clients: lock held by A, flight departs → A's lock disappears, B's list flips, A's confirm → 409). README section "Estado 'Ya salió'" with the manual script below; architecture.md (time as source of truth, two layers, compare-and-set); ia.md/ai-log; scaling.md note (scheduler per instance is safe thanks to CAS; at scale replace polling with a Redis ZSET of departures). Full gate ALL GREEN → merge.
+- [x] **P8.9 Regression, docs, gate** — end-to-end tests (two WS clients: lock held by A, flight departs → A's lock disappears, B's list flips, A's confirm → 409). README section "Estado 'Ya salió'" with the manual script below; architecture.md (time as source of truth, two layers, compare-and-set); ia.md/ai-log; scaling.md note (scheduler per instance is safe thanks to CAS; at scale replace polling with a Redis ZSET of departures). Full gate ALL GREEN → merge.
 
 ## 12. Final delivery checklist (PDF §7)
 - [x] Backend runs without console errors
@@ -315,4 +315,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P8.6 (DEPARTED API DTO, REST error mapping verified, realtime status/resync assertions, regenerated OpenAPI and TypeScript contracts) · ALL GREEN 292 api / 60 web, 94.15% coverage, build · next P8.7 · Makefile unavailable on Windows; ran its equivalent export-contracts and openapi-typescript commands
 2026-12-12 · Copilot SDK · P8.7 (Bogotá formatting/default date, departed badge and disabled actions, read-only map/resync, live list update, checkout error/return flow) · ALL GREEN 292 api / 68 web, 94.15% coverage, build · next P8.8 · initial full gate exposed an unused test helper; removed it and reran all checks successfully
 2026-12-12 · Copilot SDK · P8.8 (admin status terminal rule, reschedule endpoint with UTC departure and live event, "Salir en 1 / 2 / 5 min" controls; regenerated OpenAPI/TS types) · ALL GREEN 302 api / 69 web, 94.10% coverage, build · next P8.9
+2026-12-12 · Copilot SDK · P8.9 (two-client departure regression: held lock cleanup, live list flip, seat-map resync, confirm rejected with FLIGHT_DEPARTED; README, architecture, scaling, IA docs updated) · ALL GREEN 303 api / 69 web, 94.10% coverage, build · next merge to main + Docker verification · initial test consumed the WebSocket snapshot twice; retained the single initial snapshot and the integrated test passed
 ```

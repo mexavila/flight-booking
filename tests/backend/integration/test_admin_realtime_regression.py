@@ -174,6 +174,152 @@ def test_seatmap_client_sees_booked_then_resync(wired, reason: str) -> None:
             assert resync["payload"]["reason"] == reason
 
 
+def test_departure_clears_lock_updates_two_clients_and_rejects_confirmation(wired) -> None:
+    from app.api.deps import get_confirm_booking
+    from app.application.confirm_booking import ConfirmBooking
+    from app.application.mark_flight_departed import MarkFlightDeparted
+    from app.domain.flights import Flight, FlightStatus
+    from app.domain.lock_store import LockExpired, LockInfo
+    from app.domain.payments import MockPaymentGateway
+    from app.domain.seat_errors import FlightDepartedError
+    from app.infrastructure.redis_broker import RedisEventBroker
+
+    app, broker, _manager, fake_redis = wired
+    now = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
+    scheduled = Flight(
+        id=FLIGHT,
+        origin="BOG",
+        destination="MDE",
+        departure_at=datetime(2026, 12, 12, 11, 59, tzinfo=UTC),
+        price=189000,
+        status=FlightStatus.SCHEDULED,
+        seat_rows=1,
+        seat_cols="AB",
+    )
+
+    class Flights:
+        flight = scheduled
+
+        async def get(self, _flight_id: str) -> Flight:
+            return self.flight
+
+        async def mark_departed_if_active(
+            self, _flight_id: str, _departure_at: datetime, _delay_minutes: int
+        ) -> Flight:
+            self.flight = self.flight.with_status(FlightStatus.DEPARTED)
+            return self.flight
+
+    class Locks:
+        owners = {"1A": "session-a"}
+
+        async def clear_all_locks(self, _flight_id: str) -> list[str]:
+            released = list(self.owners)
+            self.owners.clear()
+            return released
+
+        async def active_locks(self, _flight_id: str, _now_ms: int) -> list[LockInfo]:
+            return [
+                LockInfo(seat, owner, int(now.timestamp() * 1000) + 60_000)
+                for seat, owner in self.owners.items()
+            ]
+
+        async def assert_owned(
+            self, _flight_id: str, seats: list[str], session_id: str
+        ) -> None:
+            if any(self.owners.get(seat) != session_id for seat in seats):
+                raise LockExpired("lock expired")
+
+    class Bookings:
+        async def __call__(self, _flight_id: str) -> list[str]:
+            return []
+
+        async def booked_seats(self, _flight_id: str) -> list[str]:
+            return []
+
+        async def code_exists(self, _code: str) -> bool:
+            return False
+
+        async def create(self, **_kwargs: Any) -> Any:
+            raise AssertionError("a departed flight must not create a booking")
+
+    class Clock:
+        def now(self) -> datetime:
+            return now
+
+    flights, locks, bookings = Flights(), Locks(), Bookings()
+    publisher = RedisEventBroker(fake_redis)
+    departure = MarkFlightDeparted(flights, locks, publisher, bookings)  # type: ignore[arg-type]
+    confirm = ConfirmBooking(
+        flights,  # type: ignore[arg-type]
+        bookings,  # type: ignore[arg-type]
+        locks,  # type: ignore[arg-type]
+        MockPaymentGateway(),
+        publisher,
+        clock=Clock(),
+    )
+    app.dependency_overrides[get_confirm_booking] = lambda: confirm
+
+    async def snapshot_builder(_flight_id: str, session_id: str) -> dict[str, Any]:
+        owned = locks.owners.get("1A") == session_id
+        return {
+            "seats": [
+                {
+                    "seat": "1A",
+                    "state": "LOCKED" if locks.owners else "AVAILABLE",
+                    "locked_until": None,
+                    "mine": owned,
+                },
+                {"seat": "1B", "state": "AVAILABLE", "locked_until": None, "mine": False},
+            ],
+            "occupancy": {
+                "available": 1 if locks.owners else 2,
+                "locked": len(locks.owners),
+                "booked": 0,
+                "total": 2,
+            },
+            "seq": 0,
+        }
+
+    app.state.seat_snapshot_builder = snapshot_builder
+
+    with TestClient(app) as client:
+        with (
+            client.websocket_connect("/ws/flights") as list_client,
+            client.websocket_connect(f"/ws/flights/{FLIGHT}?session_id=session-a") as seat_client,
+        ):
+            assert list_client.receive_json()["type"] == "connected"
+            seat_snapshot = seat_client.receive_json()
+            assert seat_snapshot["type"] == "snapshot"
+            assert seat_snapshot["payload"]["seats"][0]["mine"] is True
+            broker.wait_subscribed(flights_channel())
+            broker.wait_subscribed(flight_channel(FLIGHT))
+
+            _run(departure.execute(scheduled), broker)
+
+            list_event = list_client.receive_json()
+            assert list_event["type"] == "flight.updated"
+            assert list_event["payload"]["status"] == "DEPARTED"
+            assert locks.owners == {}
+            assert seat_client.receive_json()["type"] == "flight.updated"
+            seat_resync = seat_client.receive_json()
+            assert seat_resync["type"] == "flight.resync"
+            assert seat_resync["payload"]["reason"] == "departed"
+            assert seat_client.receive_json()["payload"]["locked"] == 0
+
+            response = client.post(
+                "/api/bookings",
+                headers={"X-Session-Id": "session-a"},
+                json={
+                    "flight_id": FLIGHT,
+                    "seats": ["1A"],
+                    "passenger": {"name": "Ana", "email": "ana@example.com"},
+                    "payment": {"number": "4111111111111111", "expiry": "12/30", "cvv": "123"},
+                },
+            )
+            assert response.status_code == FlightDepartedError.status_code
+            assert response.json()["code"] == FlightDepartedError.code
+
+
 async def test_events_have_increasing_seq_for_a_burst() -> None:
     """Admin actions publish one event per seat with strictly increasing `seq`."""
     import fakeredis
