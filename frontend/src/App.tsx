@@ -2,6 +2,8 @@ import { Route, Routes } from "react-router-dom";
 import { Header } from "@/components/Header";
 import { ToastProvider } from "@/components/Toast";
 import { SearchPage } from "@/features/flights/SearchPage";
+import { CheckoutPage } from "@/features/booking/CheckoutPage";
+import { TicketPage } from "@/features/booking/TicketPage";
 import { SeatMapPage } from "@/features/seats/SeatMapPage";
 import { ConnectionProvider, useConnection } from "@/lib/connection";
 
@@ -21,8 +23,8 @@ function Shell() {
       <Routes>
         <Route path="/" element={<SearchPage />} />
         <Route path="/flights/:id" element={<SeatMapPage />} />
-        <Route path="/checkout" element={<Placeholder title="Checkout" />} />
-        <Route path="/ticket/:code" element={<Placeholder title="Ticket" />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route path="/ticket/:code" element={<TicketPage />} />
         <Route path="/dashboard/:id" element={<Placeholder title="Ocupación" />} />
       </Routes>
     </>

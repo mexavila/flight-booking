@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            3
-Next step:        P3.6
+Next step:        P3.7
 Branch:           feature/booking-confirmation
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -174,7 +174,7 @@ Blocked:          no
   Files: on app start rebuild `flight:{id}:booked` from DB. Tests: integration (restart simulation).
 - [x] **P3.5 Concurrency tests**
   Files: `tests/backend/concurrency/test_booking_race.py`: two sessions confirm same seat → one booking row; confirm after expiry → 410; user cannot book a seat locked by another session.
-- [ ] **P3.6 Frontend checkout & ticket**
+- [x] **P3.6 Frontend checkout & ticket**
   Files: `features/booking/{CheckoutForm,TicketView,useBooking}`, pages `/checkout`, `/ticket/:code`; summary with total in COP; handle 410/409/402 with clear Spanish messages and a way back to the seat map.
   Tests: form validation, success → ticket, 410 flow, WS `seat.booked` marks seat permanently disabled in another tab.
 - [ ] **P3.7 Phase gate**
@@ -249,4 +249,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P3.2+P3.3 (MockPaymentGateway, ConfirmBooking flow, code generator, POST/GET bookings, SOLD_OUT) · ALL GREEN 121 tests, 96.3% cov · next P3.4 · booking session must be an explicit arg; mypy responses dict typed Any
 2026-12-11 · Codex · P3.4 (BookedSetRebuilder in lifespan) · ALL GREEN 123 tests · next P3.5
 2026-12-11 · Codex · P3.5 (booking race: 2 sessions same seat=1 row, 410 after expiry, cross-session lock, parallel distinct seats) · ALL GREEN 127 tests · race 3x stable ... next P3.6
+2026-12-11 · Codex · P3.6 (checkout form+validation, ticket view, pages, Spanish error messages, 410/402 flows) · ALL GREEN, 25 web tests · next P3.7 · mypy now clean across 48 files
 ```

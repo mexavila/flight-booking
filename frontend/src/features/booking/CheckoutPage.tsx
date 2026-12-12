@@ -1,0 +1,64 @@
+import { useLocation, useNavigate } from "react-router-dom";
+import { Card } from "@/components/Card";
+import { CheckoutForm, type CheckoutValues } from "@/features/booking/CheckoutForm";
+import { bookingErrorMessage } from "@/features/booking/messages";
+import { useConfirmBooking } from "@/features/booking/useBooking";
+import { ApiClientError } from "@/lib/api";
+
+interface CheckoutState {
+  flightId?: string;
+  seats?: string[];
+}
+
+export function CheckoutPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const state = (location.state ?? {}) as CheckoutState;
+  const confirm = useConfirmBooking();
+
+  if (!state.flightId || !state.seats || state.seats.length === 0) {
+    return (
+      <main className="mx-auto max-w-6xl p-4 md:p-8">
+        <p className="text-text-muted">No hay asientos seleccionados.</p>
+      </main>
+    );
+  }
+
+  const errorCode = confirm.error instanceof ApiClientError ? confirm.error.code : null;
+
+  const submit = (values: CheckoutValues) => {
+    confirm.mutate(
+      {
+        flight_id: state.flightId!,
+        seats: state.seats!,
+        passenger: { name: values.name, email: values.email },
+        payment: { number: values.number, expiry: values.expiry, cvv: values.cvv },
+      },
+      {
+        onSuccess: (booking) => navigate(`/ticket/${booking.code}`, { replace: true }),
+      },
+    );
+  };
+
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-4 p-4 md:p-8">
+      <h1 className="text-xl font-semibold text-brand-900">Pago</h1>
+      <p className="text-sm text-text-muted">Asientos: {state.seats.join(", ")}</p>
+      {errorCode && (
+        <Card className="border-danger">
+          <p role="alert" className="text-danger">
+            {bookingErrorMessage(errorCode)}
+          </p>
+          <button
+            type="button"
+            className="mt-2 text-sm text-brand-600 underline"
+            onClick={() => navigate(`/flights/${state.flightId}`)}
+          >
+            Volver al mapa de asientos
+          </button>
+        </Card>
+      )}
+      <CheckoutForm onSubmit={submit} pending={confirm.isPending} />
+    </main>
+  );
+}
