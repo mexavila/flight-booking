@@ -13,6 +13,7 @@ from app.domain.flights import Flight, FlightStatus
 from app.domain.lock_store import LockExpired
 from app.domain.payments import CardDetails, PaymentDeclined
 from app.domain.seat_errors import (
+    FlightDepartedError,
     FlightNotBookableError,
     InvalidSeatError,
     LockExpiredError,
@@ -30,7 +31,7 @@ def _flight(status: FlightStatus = FlightStatus.SCHEDULED, total: int = 2) -> Fl
         id=FLIGHT,
         origin="BOG",
         destination="MDE",
-        departure_at=datetime(2026, 1, 3, tzinfo=UTC),
+        departure_at=datetime(2030, 1, 3, tzinfo=UTC),
         price=100,
         status=status,
         seat_rows=1,
@@ -52,6 +53,28 @@ class Repo:
     async def update_status(self, _id: str, status: FlightStatus) -> Flight | None:
         self.status_updates.append(status)
         return self._flight
+
+    async def mark_departed_if_active(
+        self, _id: str, _departure_at: datetime, _delay_minutes: int
+    ) -> Flight | None:
+        if self._flight.status not in (
+            FlightStatus.SCHEDULED,
+            FlightStatus.DELAYED,
+            FlightStatus.SOLD_OUT,
+        ):
+            return None
+        self._flight = self._flight.with_status(FlightStatus.DEPARTED)
+        return self._flight
+
+
+class DepartureMarker:
+    def __init__(self, repo: Repo) -> None:
+        self._repo = repo
+
+    async def execute(self, flight: Flight) -> Flight | None:
+        return await self._repo.mark_departed_if_active(
+            flight.id, flight.departure_at, flight.delay_minutes
+        )
 
 
 class Bookings:
@@ -123,13 +146,23 @@ class Broker:
         self.global_events.append((etype, payload))
 
 
-def _use_case(repo=None, bookings=None, locks=None, payments=None, broker=None) -> ConfirmBooking:
+def _use_case(
+    repo=None,
+    bookings=None,
+    locks=None,
+    payments=None,
+    broker=None,
+    clock=None,
+    departure_marker=None,
+) -> ConfirmBooking:
     return ConfirmBooking(  # type: ignore[arg-type]
         repo or Repo(),
         bookings or Bookings(),
         locks or Locks(),
         payments or Payments(),
         broker or Broker(),
+        clock=clock,
+        departure_marker=departure_marker,
     )
 
 
@@ -172,6 +205,25 @@ async def test_conflicting_seat_raises_409() -> None:
 async def test_non_bookable_flight_raises_409() -> None:
     with pytest.raises(FlightNotBookableError):
         await _confirm(_use_case(repo=Repo(_flight(FlightStatus.CANCELLED))))
+
+
+async def test_confirm_with_valid_lock_after_departure_is_rejected(fake_clock) -> None:
+    fake_clock.set(datetime(2030, 1, 3, 0, 0, tzinfo=UTC))
+    repo, bookings, broker = Repo(), Bookings(), Broker()
+
+    with pytest.raises(FlightDepartedError):
+        await _confirm(
+            _use_case(
+                repo=repo,
+                bookings=bookings,
+                broker=broker,
+                clock=fake_clock,
+                departure_marker=DepartureMarker(repo),
+            )
+        )
+
+    assert bookings.created == []
+    assert repo._flight.status is FlightStatus.DEPARTED
 
 
 async def test_invalid_seat_raises_422() -> None:

@@ -24,6 +24,7 @@ from app.application.admin.use_cases import AdminBookSeats, AdminLockSeats
 from app.domain.errors import NotFound
 from app.domain.flights import FlightStatus
 from app.domain.ports import FlightRepository
+from app.domain.seat_errors import FlightDepartedError
 
 Mode = Literal["book", "lock", "mixed"]
 MIN_INTERVAL_MS = 200
@@ -116,6 +117,8 @@ class DemandSimulator:
                 await asyncio.sleep(info.interval_ms / 1000)
                 if not await self._tick(info):
                     break
+        except FlightDepartedError:
+            return
         except asyncio.CancelledError:
             raise
         finally:

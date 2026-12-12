@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
 import { Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toast";
 import { useFlights } from "@/features/flights/useFlights";
@@ -9,13 +10,14 @@ import { adminApi } from "@/lib/adminApi";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Flight } from "@/lib/api";
 
-const STATUSES: Flight["status"][] = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT"];
+const STATUSES: Flight["status"][] = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT", "DEPARTED"];
 
 const TONE: Record<Flight["status"], "success" | "warning" | "danger" | "neutral"> = {
   SCHEDULED: "success",
   DELAYED: "warning",
   CANCELLED: "danger",
   SOLD_OUT: "neutral",
+  DEPARTED: "neutral",
 };
 
 export function AdminFlightsPanel() {
@@ -42,6 +44,18 @@ export function AdminFlightsPanel() {
     }
   };
 
+  const reschedule = async (flight: Flight, minutesFromNow: number) => {
+    setBusy(flight.id);
+    try {
+      await adminApi.reschedule(flight.id, minutesFromNow);
+      notify("Salida reprogramada. La lista se actualiza por evento.", "success");
+    } catch {
+      notify("No se pudo reprogramar la salida del vuelo.", "danger");
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (query.isLoading) return <Skeleton className="h-64" />;
   if (query.isError) return <p className="text-danger">No se pudieron cargar los vuelos.</p>;
 
@@ -59,6 +73,7 @@ export function AdminFlightsPanel() {
               <th className="p-2">Estado</th>
               <th className="p-2">Cambiar</th>
               <th className="p-2">Min. retraso</th>
+              <th className="p-2">Reprogramar salida</th>
               <th className="p-2">Asientos</th>
             </tr>
           </thead>
@@ -82,7 +97,7 @@ export function AdminFlightsPanel() {
                     aria-label={`Estado de ${flight.origin}-${flight.destination}`}
                     className="rounded-lg border border-border bg-surface px-2 py-1"
                     value={flight.status}
-                    disabled={busy === flight.id}
+                    disabled={busy === flight.id || flight.status === "DEPARTED"}
                     onChange={(event) =>
                       void changeStatus(flight, event.target.value as Flight["status"])
                     }
@@ -100,10 +115,26 @@ export function AdminFlightsPanel() {
                     className="w-20 rounded-lg border border-border bg-surface px-2 py-1"
                     inputMode="numeric"
                     value={delays[flight.id] ?? "15"}
+                    disabled={busy === flight.id || flight.status === "DEPARTED"}
                     onChange={(event) =>
                       setDelays((prev) => ({ ...prev, [flight.id]: event.target.value }))
                     }
                   />
+                </td>
+                <td className="p-2">
+                <div className="flex flex-wrap gap-2">
+                  {[1, 2, 5].map((minutes) => (
+                    <Button
+                      key={minutes}
+                      type="button"
+                      size="sm"
+                      disabled={busy === flight.id}
+                      onClick={() => void reschedule(flight, minutes)}
+                    >
+                      Salir en {minutes} min
+                    </Button>
+                  ))}
+                </div>
                 </td>
                 <td className="p-2">
                   <Link to={`/admin/flights/${flight.id}`} className="text-brand-600 underline">

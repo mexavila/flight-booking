@@ -87,7 +87,7 @@ make load                        # prueba de carga con Locust (requiere el stack
 ```
 
 Las pruebas de backend usan **SQLite en memoria + fakeredis**, por eso no necesitan Docker.
-Último gate completo: **lint OK · 248 pruebas de API con 94,45 % de cobertura · 60 pruebas web · build OK**.
+Último gate completo: **lint OK · 303 pruebas de API (94,10 % de cobertura) · 69 pruebas web · build OK**.
 
 ---
 
@@ -132,6 +132,29 @@ Para deshabilitarlo en un despliegue, configura `ADMIN_ENABLED=false`.
 
 **Precaución:** reiniciar un vuelo elimina sus reservas de prueba y bloqueos. No habilites este panel en
 producción; las simulaciones son locales al proceso de API y no se coordinan entre réplicas.
+
+## Estado automático "Ya salió" (Fase 8)
+
+La hora efectiva de salida es `departure_at + delay_minutes`, almacenada y comparada como un instante
+UTC consciente de zona horaria; las fechas visibles y el día de búsqueda usan `America/Bogota` (GMT-5).
+Al llegar ese instante, el vuelo pasa a `DEPARTED` ("Ya salió"), desaparecen sus bloqueos temporales y
+se emiten eventos para actualizar la lista y los mapas abiertos. Los vuelos cancelados no cambian de
+estado. La API sigue rechazando bloqueos y confirmaciones aunque una pestaña aún muestre datos antiguos.
+
+### Prueba manual con los vuelos DEMO-SOON
+
+1. Ejecuta `make seed`; se crean/actualizan los vuelos `DEMO-SOON-2` y `DEMO-SOON-5`, con salida
+   aproximadamente en 2 y 5 minutos según la hora de Bogotá.
+2. En la pestaña A busca BOG→MDE para hoy. En la pestaña B abre el mapa de uno de esos vuelos y bloquea
+   un asiento.
+3. Espera la salida: A debe mostrar "Ya salió" y deshabilitar "Elegir asiento" sin recargar; B debe
+   mostrar el aviso de solo lectura, deshabilitar los asientos y perder el bloqueo. Si se intenta pagar
+   con un estado de checkout que ya estaba abierto, la API responde `409 FLIGHT_DEPARTED`.
+4. Un vuelo cuya salida de hoy ya pasó aparece como "Ya salió" desde el inicio. Un vuelo `CANCELLED`
+   permanece cancelado.
+5. Para repetir la prueba sin esperar, abre `/admin`, introduce el `ADMIN_TOKEN` y usa **Salir en 1 min**
+   en la fila del vuelo. Este reschedule de prueba es la única operación admin que reactiva un vuelo
+   `DEPARTED`.
 
 ---
 

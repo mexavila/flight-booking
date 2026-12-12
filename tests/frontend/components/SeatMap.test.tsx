@@ -30,13 +30,13 @@ function snapshot(): SeatMapDto {
   };
 }
 
-function renderSeatMap(onSeatClick = () => undefined) {
+function renderSeatMap(onSeatClick = () => undefined, mapFlight = flight) {
   const client = makeQueryClient();
   client.setQueryData(seatMapQueryKey("f1"), snapshot());
   // useSeatMap must not refetch over our seeded cache.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   (globalThis as any).fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => snapshot() });
-  const utils = renderWithProviders(<SeatMap flight={flight} onSeatClick={onSeatClick} />, { client });
+  const utils = renderWithProviders(<SeatMap flight={mapFlight} onSeatClick={onSeatClick} />, { client });
   return { ...utils, client };
 }
 
@@ -48,6 +48,16 @@ describe("SeatMap", () => {
     renderSeatMap(onSeatClick);
     screen.getByRole("button", { name: /asiento 1a, disponible/i }).click();
     expect(onSeatClick).toHaveBeenCalledWith("1A");
+  });
+
+  it("disables all seats when the flight has departed", () => {
+    const onSeatClick = vi.fn();
+    renderSeatMap(onSeatClick, { ...flight, status: "DEPARTED" });
+
+    const seat = screen.getByRole("button", { name: /asiento 1a, no disponible/i });
+    expect(seat).toBeDisabled();
+    seat.click();
+    expect(onSeatClick).not.toHaveBeenCalled();
   });
 
   it("disables a seat when a seat.locked delta arrives", async () => {

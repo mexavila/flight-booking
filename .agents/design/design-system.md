@@ -43,6 +43,13 @@ Weights: 400 body, 500 labels, 600 headings. Numbers in dashboards: `tabular-num
 `Input`/`Select`/`DatePicker`, `Spinner`, `Skeleton`, `Toast`, `Modal`, `Stat` (dashboard metric), `Legend`.
 Seat: 40×40 px (32 px on mobile), aisle gap 24 px, row label left, letters on top.
 
+### Departed flight status
+| Status | Badge treatment | Non-color cue | Label |
+|---|---|---|---|
+| `DEPARTED` | Neutral: `--color-text-muted` on `--color-border` | Plane icon, shown with the text | Ya salió |
+
+The seat map departure banner uses the same neutral tokens. Keep the label visible so status is never conveyed by color alone.
+
 ## Layout & UX rules
 - Pages: `/` search + results · `/flights/:id` seat map + sticky summary panel · `/checkout` · `/ticket/:code` · `/dashboard/:id`.
 - Mobile-first, responsive breakpoints `sm/md/lg`. Seat map scrolls horizontally if needed.

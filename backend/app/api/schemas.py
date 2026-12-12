@@ -15,6 +15,7 @@ class FlightStatusDTO(StrEnum):
     DELAYED = "DELAYED"
     CANCELLED = "CANCELLED"
     SOLD_OUT = "SOLD_OUT"
+    DEPARTED = "DEPARTED"
 
 
 class FlightDTO(BaseModel):

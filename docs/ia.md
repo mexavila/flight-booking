@@ -26,6 +26,8 @@ antes de cada commit y de cada merge: la IA no podía avanzar con pruebas en roj
   tests, debilitar asserts o bajar la cobertura."*
 - **Panel admin**: *"Lee AGENTS.md, GUIA.md y la especificación de Fase 7; adapta la documentación al código
   y verifica el gate completo."*
+- **Estado "Ya salió"**: *"Implementa la Fase 8: estado DEPARTED automático según la hora de Bogotá,
+  bloqueo server-side, actualización en vivo y prueba repetible desde el panel admin."*
 
 ## 3. Casos donde la IA erró y cómo se corrigió (criterio propio)
 
@@ -41,6 +43,8 @@ En cada caso se corrigió la **causa raíz**, nunca el test.
 | 4 | Prueba de *coalescing* de ocupación devolvía 0 mensajes y el bucle re-bloqueaba el mismo asiento. | `pytest` en rojo. | Colector con `listen()` en segundo plano, asientos distintos por ráfaga, y afirmar "≤5 mensajes + estado final correcto". |
 | 5 | La prueba de carga de 1000 usuarios dio **43 % de fallos**: `QueuePool limit … overflow`. La IA subió workers sin revisar el límite de conexiones de Postgres. | Locust: `locust_failures.csv` + logs del contenedor. | `max_connections=400`, 8 workers, pool 20+10, tiempos de espera realistas → **0,3 % de fallos**. La causa era **configuración de capacidad**, no el diseño. |
 
+| 8 | La primera regresión de salida intentó leer dos snapshots iniciales del mismo WebSocket y se quedó esperando. | La prueba focalizada quedó bloqueada en el segundo `receive_json`; el stack trace señaló la lectura duplicada. | Guardar el primer snapshot y comprobar su payload antes de publicar la transición; el caso integrado pasó sin cambiar el comportamiento de producto. |
+
 ## 4. Impacto: tiempo ahorrado y áreas de mayor valor
 
 | Área | Aporte de la IA | Valor |
@@ -49,6 +53,7 @@ En cada caso se corrigió la **causa raíz**, nunca el test.
 | Concurrencia (Fase 2–3) | Scripts Lua, suite de contrato de lock store, pruebas de carrera. | **Muy alto**: el reto central del enunciado. |
 | Frontend en tiempo real (Fases 2–4) | Hook de WebSocket con backoff, parcheo de caché, resincronización por `seq`. | Alto: UX en vivo sin recargar. |
 | Panel de pruebas (Fase 7) | Herramientas admin para cambiar vuelos/asientos, simular demanda y observar eventos. | Alto: permite ejercitar la sincronización en vivo sin esperar usuarios reales. |
+| Estado automático (Fase 8) | Regla horaria, compare-and-set, protección de reservas y transición observable desde dos clientes. | Alto: automatiza el límite de reserva y facilita repetir la prueba desde el panel. |
 | Documentación (Fase 6) | README, arquitectura, escala y sustentación a partir del código real. | Alto: coherencia entre lo documentado y lo implementado. |
 
 **Tiempo estimado ahorrado**: ~30 h de trabajo manual (scaffolding + pruebas + wiring + docs).

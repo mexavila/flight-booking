@@ -8,7 +8,8 @@ ADMIN = {"X-Admin-Token": "admin-dev-token"}
 
 async def test_patch_status_updates_flight(api_client: AsyncClient, db_session: AsyncSession) -> None:
     await seed_flights(db_session)
-    fid = (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    fid = next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
     response = await api_client.patch(
         f"/api/admin/flights/{fid}/status", json={"status": "DELAYED", "delay_minutes": 30}, headers=ADMIN
     )

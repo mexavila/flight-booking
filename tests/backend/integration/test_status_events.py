@@ -90,17 +90,21 @@ class StubRepo:
     def __init__(self, flight: Any) -> None:
         self._flight = flight
 
+    async def get(self, _flight_id: str) -> Any:
+        return self._flight
+
     async def update_status(self, _flight_id: str, status: FlightStatus) -> Any:
         return self._flight.__class__(**{**self._flight.__dict__, "status": status})
 
 
 @pytest.fixture
-def wired():
+def wired(no_background_lifespan):
     from app import main as main_module
 
     broker = Broker()
     manager = WsManager(redis=None, pubsub_factory=broker.factory)  # type: ignore[arg-type]
     app = main_module.create_app()
+    app.router.lifespan_context = no_background_lifespan
     yield app, broker, manager, FakeRedis(broker)
 
 

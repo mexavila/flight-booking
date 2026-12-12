@@ -91,7 +91,12 @@ async def test_book_all_marks_flight_sold_out(
 ) -> None:
     await seed_flights(db_session)
     flights = (await api_client.get("/api/flights")).json()
-    small = next(f for f in flights if f["seat_rows"] * len(f["seat_cols"]) <= 80)
+    small = next(
+        f
+        for f in flights
+        if not f["id"].startswith("DEMO-")
+        and f["seat_rows"] * len(f["seat_cols"]) <= 80
+    )
     response = await api_client.post(
         f"/api/admin/flights/{small['id']}/seats/book", json={"all": True}, headers=ADMIN
     )
@@ -121,7 +126,12 @@ async def test_reset_clears_everything_and_restores_status(
 ) -> None:
     await seed_flights(db_session)
     flights = (await api_client.get("/api/flights")).json()
-    small = next(f for f in flights if f["seat_rows"] * len(f["seat_cols"]) <= 80)
+    small = next(
+        f
+        for f in flights
+        if not f["id"].startswith("DEMO-")
+        and f["seat_rows"] * len(f["seat_cols"]) <= 80
+    )
     fid = small["id"]
     await api_client.post(f"/api/admin/flights/{fid}/seats/book", json={"all": True}, headers=ADMIN)
     assert (await api_client.get(f"/api/flights/{fid}")).json()["status"] == "SOLD_OUT"

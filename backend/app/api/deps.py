@@ -21,8 +21,10 @@ from app.application.get_flight import GetFlight
 from app.application.get_occupancy import GetOccupancy
 from app.application.get_seat_map import BookedProvider, GetSeatMap, SeqProvider
 from app.application.lock_seat import LockSeat
+from app.application.mark_flight_departed import MarkFlightDeparted
 from app.application.occupancy_publisher import OccupancyPublisher, TotalProvider
 from app.application.release_seat import ReleaseSeat
+from app.application.reschedule_flight import RescheduleFlight
 from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
 from app.config import get_settings
@@ -117,14 +119,21 @@ def get_lock_seat(
     lock_store: LockStoreDep,
     broker: BrokerDep,
     occupancy: OccupancyPublisherDep,
+    request: Request,
 ) -> LockSeat:
-    return LockSeat(SqlFlightRepository(session), lock_store, broker, occupancy=occupancy)
+    flights = SqlFlightRepository(session)
+    departure_marker = _departure_marker(session, flights, lock_store, broker, request)
+    return LockSeat(
+        flights, lock_store, broker, occupancy=occupancy, departure_marker=departure_marker
+    )
 
 
 def get_release_seat(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep, request: Request
 ) -> ReleaseSeat:
-    return ReleaseSeat(SqlFlightRepository(session), lock_store, broker)
+    flights = SqlFlightRepository(session)
+    departure_marker = _departure_marker(session, flights, lock_store, broker, request)
+    return ReleaseSeat(flights, lock_store, broker, departure_marker=departure_marker)
 
 
 LockSeatDep = Annotated[LockSeat, Depends(get_lock_seat)]
@@ -132,14 +141,17 @@ ReleaseSeatDep = Annotated[ReleaseSeat, Depends(get_release_seat)]
 
 
 def get_confirm_booking(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep, request: Request
 ) -> ConfirmBooking:
+    flights = SqlFlightRepository(session)
+    departure_marker = _departure_marker(session, flights, lock_store, broker, request)
     return ConfirmBooking(
-        SqlFlightRepository(session),
+        flights,
         SqlBookingRepository(session),
         lock_store,
         MockPaymentGateway(),
         broker,
+        departure_marker=departure_marker,
     )
 
 
@@ -164,22 +176,29 @@ OccupancyDep = Annotated[GetOccupancy, Depends(get_occupancy)]
 
 
 def get_admin_book(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep, request: Request
 ) -> AdminBookSeats:
+    flights = SqlFlightRepository(session)
     return AdminBookSeats(
-        SqlFlightRepository(session), SqlBookingRepository(session), lock_store, broker
+        flights,
+        SqlBookingRepository(session),
+        lock_store,
+        broker,
+        departure_marker=_departure_marker(session, flights, lock_store, broker, request),
     )
 
 
 def get_admin_lock(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep, request: Request
 ) -> AdminLockSeats:
+    flights = SqlFlightRepository(session)
     return AdminLockSeats(
-        SqlFlightRepository(session),
+        flights,
         SqlBookingRepository(session),
         lock_store,
         broker,
         max_ttl_seconds=get_settings().admin_lock_ttl_max_seconds,
+        departure_marker=_departure_marker(session, flights, lock_store, broker, request),
     )
 
 
@@ -225,6 +244,23 @@ def get_simulator(request: Request) -> DemandSimulator:
 
 SimulatorDep = Annotated[DemandSimulator, Depends(get_simulator)]
 
+
+def _departure_marker(
+    session: AsyncSession,
+    flights: SqlFlightRepository,
+    locks: SeatLockStore,
+    broker: RedisEventBroker,
+    request: Request,
+) -> MarkFlightDeparted:
+    simulator = get_simulator(request)
+    return MarkFlightDeparted(
+        flights,
+        locks,
+        broker,
+        SqlBookingRepository(session).booked_seats,
+        simulator.stop,
+    )
+
 __all__ = [
     "SessionDep",
     "BrokerDep",
@@ -263,3 +299,12 @@ async def get_update_status(
 SearchFlightsDep = Annotated[SearchFlights, Depends(get_search_flights)]
 GetFlightDep = Annotated[GetFlight, Depends(get_get_flight)]
 UpdateStatusDep = Annotated[UpdateFlightStatus, Depends(get_update_status)]
+
+
+async def get_reschedule_flight(
+    session: SessionDep, broker: BrokerDep
+) -> RescheduleFlight:
+    return RescheduleFlight(SqlFlightRepository(session), broker)
+
+
+RescheduleFlightDep = Annotated[RescheduleFlight, Depends(get_reschedule_flight)]

@@ -11,7 +11,8 @@ ADMIN = {"X-Admin-Token": "admin-dev-token"}
 
 async def _flight_id(api_client: AsyncClient, db_session: AsyncSession) -> str:
     await seed_flights(db_session)
-    return (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    return next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
 
 
 async def test_admin_route_without_token_is_401(

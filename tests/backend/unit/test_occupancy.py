@@ -76,7 +76,8 @@ async def test_get_occupancy_unknown_flight_raises() -> None:
 
 async def test_occupancy_endpoint(api_client: AsyncClient, db_session: AsyncSession) -> None:
     await seed_flights(db_session)
-    fid = (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    fid = next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
     response = await api_client.get(f"/api/flights/{fid}/occupancy")
     assert response.status_code == 200
     assert response.json()["booked"] == 0
@@ -87,7 +88,8 @@ async def test_occupancy_endpoint_counts_a_lock(
     api_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await seed_flights(db_session)
-    fid = (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    fid = next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
     await api_client.post(f"/api/flights/{fid}/seats/1A/lock", headers={"X-Session-Id": "s"})
     body = (await api_client.get(f"/api/flights/{fid}/occupancy")).json()
     assert body["locked"] == 1

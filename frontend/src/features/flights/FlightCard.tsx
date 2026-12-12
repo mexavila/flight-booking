@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import type { Flight } from "@/lib/api";
 import { formatCOP, formatDate, formatTime } from "@/lib/format";
@@ -9,6 +10,7 @@ const STATUS_LABEL: Record<Flight["status"], string> = {
   DELAYED: "Retrasado",
   CANCELLED: "Cancelado",
   SOLD_OUT: "Agotado",
+  DEPARTED: "Ya salió",
 };
 
 const STATUS_TONE: Record<Flight["status"], "success" | "warning" | "danger" | "neutral"> = {
@@ -16,6 +18,7 @@ const STATUS_TONE: Record<Flight["status"], "success" | "warning" | "danger" | "
   DELAYED: "warning",
   CANCELLED: "danger",
   SOLD_OUT: "neutral",
+  DEPARTED: "neutral",
 };
 
 export function FlightCard({ flight }: { flight: Flight }) {
@@ -26,7 +29,10 @@ export function FlightCard({ flight }: { flight: Flight }) {
         <span className="text-lg font-semibold text-brand-900">
           {flight.origin} → {flight.destination}
         </span>
-        <Badge tone={STATUS_TONE[flight.status]}>{STATUS_LABEL[flight.status]}</Badge>
+        <Badge tone={STATUS_TONE[flight.status]}>
+          {flight.status === "DEPARTED" ? "✈ " : ""}
+          {STATUS_LABEL[flight.status]}
+        </Badge>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
         <span>{formatDate(flight.departure_at)}</span>
@@ -44,6 +50,10 @@ export function FlightCard({ flight }: { flight: Flight }) {
           >
             Elegir asiento
           </Link>
+        ) : flight.status === "DEPARTED" ? (
+          <Button type="button" disabled>
+            No disponible
+          </Button>
         ) : (
           <span className="text-sm text-text-muted">No disponible</span>
         )}

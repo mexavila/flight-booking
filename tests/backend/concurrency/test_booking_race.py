@@ -34,7 +34,7 @@ def _flight() -> Flight:
         id=FLIGHT,
         origin="BOG",
         destination="MDE",
-        departure_at=datetime(2026, 5, 5, tzinfo=UTC),
+        departure_at=datetime(2030, 5, 5, tzinfo=UTC),
         price=100,
         status=FlightStatus.SCHEDULED,
         seat_rows=2,

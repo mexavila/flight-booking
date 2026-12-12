@@ -17,6 +17,22 @@ class FlightRepository(Protocol):
 
     async def update_status(self, flight_id: str, status: FlightStatus) -> Flight | None: ...
 
+    async def departure_candidates(self, now: datetime) -> list[Flight]: ...
+
+    async def mark_departed_if_active(
+        self, flight_id: str, departure_at: datetime, delay_minutes: int
+    ) -> Flight | None: ...
+
+
+class FlightRescheduler(Protocol):
+    async def get(self, flight_id: str) -> Flight | None: ...
+
+    async def reschedule(self, flight_id: str, departure_at: datetime) -> Flight | None: ...
+
+
+class FlightDepartureMarker(Protocol):
+    async def execute(self, flight: Flight) -> Flight | None: ...
+
 
 class SeatLockStore(Protocol):
     """Redis-backed temporary seat locks (implemented in Phase 2)."""

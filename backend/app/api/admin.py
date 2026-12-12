@@ -25,6 +25,7 @@ from app.api.deps import (
     AdminLockDep,
     AdminReleaseDep,
     AdminResetDep,
+    RescheduleFlightDep,
     SimulatorDep,
     UpdateStatusDep,
 )
@@ -35,6 +36,7 @@ from app.domain.flights import FlightStatus
 _ADMIN_ERRORS: dict[int | str, dict[str, Any]] = {
     401: {"model": ErrorBody},
     404: {"model": ErrorBody},
+    409: {"model": ErrorBody},
     422: {"model": ErrorBody},
 }
 
@@ -48,6 +50,10 @@ router = APIRouter(
 class StatusUpdate(BaseModel):
     status: FlightStatusDTO
     delay_minutes: int = Field(default=0, ge=0)
+
+
+class RescheduleIn(BaseModel):
+    minutes_from_now: int = Field(ge=1, le=1440)
 
 
 class SimulationIn(BaseModel):
@@ -82,6 +88,20 @@ async def update_status(
     flight = await use_case.execute(
         flight_id, FlightStatus(body.status.value), delay_minutes=body.delay_minutes
     )
+    return FlightDTO.from_domain(flight)
+
+
+@router.post(
+    "/flights/{flight_id}/reschedule",
+    response_model=FlightDTO,
+    responses=_ADMIN_ERRORS,
+)
+async def reschedule_flight(
+    flight_id: str,
+    body: RescheduleIn,
+    use_case: RescheduleFlightDep,
+) -> FlightDTO:
+    flight = await use_case.execute(flight_id, body.minutes_from_now)
     return FlightDTO.from_domain(flight)
 
 

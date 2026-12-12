@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.domain.flights import Flight, FlightStatus
+from app.infrastructure.datetime_types import UTCDateTime
 from app.infrastructure.db import Base
 
 
@@ -17,7 +18,7 @@ class FlightModel(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     origin: Mapped[str] = mapped_column(String(3), index=True)
     destination: Mapped[str] = mapped_column(String(3), index=True)
-    departure_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    departure_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
     price: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16))
     seat_rows: Mapped[int] = mapped_column(Integer)
@@ -52,7 +53,7 @@ class BookingModel(Base):
     total: Mapped[int] = mapped_column(Integer)
     source: Mapped[str] = mapped_column(String(8), default="web", server_default="web")
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC)
+        UTCDateTime(), default=lambda: datetime.now(UTC)
     )
 
 

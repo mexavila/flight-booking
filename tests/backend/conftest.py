@@ -1,6 +1,9 @@
 """Shared pytest fixtures for backend tests (SQLite + fakeredis, no Docker required)."""
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 import fakeredis.aioredis
 import pytest
@@ -11,6 +14,33 @@ from sqlalchemy.pool import StaticPool
 from app.infrastructure import models  # noqa: F401  (register tables)
 from app.infrastructure.db import Base, get_session
 from app.infrastructure.redis_lock_store import RedisSeatLockStore
+
+
+@dataclass
+class FakeClock:
+    current: datetime
+
+    def now(self) -> datetime:
+        return self.current
+
+    def set(self, value: datetime) -> None:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("FakeClock requires a timezone-aware datetime")
+        self.current = value.astimezone(UTC)
+
+
+@pytest.fixture
+def fake_clock() -> FakeClock:
+    return FakeClock(datetime(2026, 12, 12, tzinfo=UTC))
+
+
+@pytest.fixture
+def no_background_lifespan():
+    @asynccontextmanager
+    async def _lifespan(_app):
+        yield
+
+    return _lifespan
 
 
 @pytest.fixture

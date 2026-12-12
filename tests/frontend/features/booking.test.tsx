@@ -7,15 +7,6 @@ import { CheckoutPage } from "@/features/booking/CheckoutPage";
 import { TicketPage } from "@/features/booking/TicketPage";
 import { validate } from "@/features/booking/CheckoutForm";
 
-function mockFetch(status: number, body: unknown): void {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).fetch = vi.fn().mockResolvedValue({
-    ok: status < 400,
-    status,
-    json: async () => body,
-  });
-}
-
 const BOOKING = {
   code: "FB-ABC123",
   flight_id: "f1",
@@ -23,8 +14,32 @@ const BOOKING = {
   passenger_name: "Ana",
   passenger_email: "ana@example.com",
   total: 189000,
-  created_at: "2026-12-13T06:00:00Z",
+  created_at: "2026-12-13T04:30:00Z",
 };
+
+const FLIGHT = {
+  id: "f1",
+  origin: "BOG",
+  destination: "MDE",
+  departure_at: "2026-12-13T06:00:00Z",
+  price: 189000,
+  status: "SCHEDULED",
+  seat_rows: 30,
+  seat_cols: "ABCDEF",
+};
+
+function installBookingFetch(status: number, body: unknown): void {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (globalThis as any).fetch = vi.fn().mockImplementation((input: string) => {
+    const isFlightRequest = input.includes("/api/flights/f1");
+    const responseBody = isFlightRequest ? FLIGHT : body;
+    return Promise.resolve({
+      ok: isFlightRequest || status < 400,
+      status: isFlightRequest ? 200 : status,
+      json: async () => responseBody,
+    });
+  });
+}
 
 function renderCheckout(seats: string[] = ["1A"]) {
   const client = makeQueryClient();
@@ -35,6 +50,7 @@ function renderCheckout(seats: string[] = ["1A"]) {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/ticket/:code" element={<TicketPage />} />
           <Route path="/flights/:id" element={<p>mapa de asientos</p>} />
+          <Route path="/" element={<p>buscador de vuelos</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -61,22 +77,23 @@ describe("checkout", () => {
   });
 
   it("blocks submit and shows errors when the form is empty", async () => {
-    mockFetch(201, BOOKING);
+    installBookingFetch(201, BOOKING);
     renderCheckout();
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
     expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
   });
 
   it("successful payment navigates to the ticket", async () => {
-    mockFetch(201, BOOKING);
+    installBookingFetch(201, BOOKING);
     renderCheckout();
     await fillValidForm();
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
     await waitFor(() => expect(screen.getByTestId("booking-code")).toHaveTextContent("FB-ABC123"));
+    expect(screen.getByText(/12.*dic.*2026/i)).toBeInTheDocument();
   });
 
   it("410 shows an expired message and a way back", async () => {
-    mockFetch(410, { code: "LOCK_EXPIRED", message: "expired" });
+    installBookingFetch(410, { code: "LOCK_EXPIRED", message: "expired" });
     renderCheckout();
     await fillValidForm();
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
@@ -85,10 +102,28 @@ describe("checkout", () => {
   });
 
   it("402 shows a declined message", async () => {
-    mockFetch(402, { code: "PAYMENT_DECLINED", message: "declined" });
+    installBookingFetch(402, { code: "PAYMENT_DECLINED", message: "declined" });
     renderCheckout();
     await fillValidForm();
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/pago fue rechazado/i);
+  });
+
+  it("shows the departure time in Bogotá before checkout", async () => {
+    installBookingFetch(201, BOOKING);
+    renderCheckout();
+
+    expect(await screen.findByText(/salida:.*13.*dic.*2026.*01:00/i)).toBeInTheDocument();
+  });
+
+  it("shows a departed-flight message and returns to search", async () => {
+    installBookingFetch(409, { code: "FLIGHT_DEPARTED", message: "Este vuelo ya salió" });
+    renderCheckout();
+    await fillValidForm();
+    await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(/este vuelo ya salió/i);
+    await userEvent.click(screen.getByRole("button", { name: /volver al buscador/i }));
+    expect(screen.getByText(/buscador de vuelos/i)).toBeInTheDocument();
   });
 });
