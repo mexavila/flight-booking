@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flights/{flight_id}/occupancy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Occupancy */
+        get: operations["get_occupancy_api_flights__flight_id__occupancy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flights/{flight_id}/seats/{seat}/lock": {
         parameters: {
             query?: never;
@@ -124,6 +141,74 @@ export interface paths {
         patch: operations["update_status_api_admin_flights__flight_id__status_patch"];
         trace?: never;
     };
+    "/api/admin/flights/{flight_id}/seats/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Book Seats */
+        post: operations["book_seats_api_admin_flights__flight_id__seats_book_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flights/{flight_id}/seats/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock Seats */
+        post: operations["lock_seats_api_admin_flights__flight_id__seats_lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flights/{flight_id}/seats/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Release Seats */
+        post: operations["release_seats_api_admin_flights__flight_id__seats_release_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/flights/{flight_id}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset Flight */
+        post: operations["reset_flight_api_admin_flights__flight_id__reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -145,6 +230,40 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminResultOut */
+        AdminResultOut: {
+            /** Requested */
+            requested: number;
+            /** Applied */
+            applied: string[];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedSeatOut"][];
+            /** Booking Code */
+            booking_code?: string | null;
+        };
+        /** BookSeatsIn */
+        BookSeatsIn: {
+            /** Seats */
+            seats?: string[] | null;
+            /** Count */
+            count?: number | null;
+            /**
+             * Pick
+             * @default first
+             * @enum {string}
+             */
+            pick: "random" | "first";
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+        };
         /** BookingDTO */
         BookingDTO: {
             /** Code */
@@ -210,6 +329,13 @@ export interface components {
             seat_rows: number;
             /** Seat Cols */
             seat_cols: string;
+            /**
+             * Delay Minutes
+             * @default 0
+             */
+            delay_minutes: number;
+            /** Effective Departure At */
+            effective_departure_at?: string | null;
         };
         /**
          * FlightStatusDTO
@@ -225,6 +351,34 @@ export interface components {
         LockResponse: {
             /** Expires At Ms */
             expires_at_ms: number;
+        };
+        /** LockSeatsIn */
+        LockSeatsIn: {
+            /** Seats */
+            seats?: string[] | null;
+            /** Count */
+            count?: number | null;
+            /**
+             * Pick
+             * @default first
+             * @enum {string}
+             */
+            pick: "random" | "first";
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Ttl Seconds
+             * @default 420
+             */
+            ttl_seconds: number;
         };
         /** OccupancyDTO */
         OccupancyDTO: {
@@ -243,6 +397,18 @@ export interface components {
             name: string;
             /** Email */
             email: string;
+        };
+        /** ReleasedOut */
+        ReleasedOut: {
+            /** Released */
+            released: string[];
+        };
+        /** ResetOut */
+        ResetOut: {
+            /** Cleared Bookings */
+            cleared_bookings: number;
+            /** Cleared Locks */
+            cleared_locks: number;
         };
         /** SeatDTO */
         SeatDTO: {
@@ -266,13 +432,46 @@ export interface components {
             seq: number;
         };
         /**
+         * SeatSelectorIn
+         * @description `{seats:[...]}` **or** `{count, pick}` **or** `{all:true}`.
+         */
+        SeatSelectorIn: {
+            /** Seats */
+            seats?: string[] | null;
+            /** Count */
+            count?: number | null;
+            /**
+             * Pick
+             * @default first
+             * @enum {string}
+             */
+            pick: "random" | "first";
+            /**
+             * All
+             * @default false
+             */
+            all: boolean;
+        };
+        /**
          * SeatState
          * @enum {string}
          */
         SeatState: "AVAILABLE" | "LOCKED" | "BOOKED";
+        /** SkippedSeatOut */
+        SkippedSeatOut: {
+            /** Seat */
+            seat: string;
+            /** Reason */
+            reason: string;
+        };
         /** StatusUpdate */
         StatusUpdate: {
             status: components["schemas"]["FlightStatusDTO"];
+            /**
+             * Delay Minutes
+             * @default 0
+             */
+            delay_minutes: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -411,6 +610,46 @@ export interface operations {
             };
         };
     };
+    get_occupancy_api_flights__flight_id__occupancy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                flight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OccupancyDTO"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     lock_seat_api_flights__flight_id__seats__seat__lock_post: {
         parameters: {
             query?: never;
@@ -470,6 +709,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
         };
     };
     release_seat_api_flights__flight_id__seats__seat__lock_delete: {
@@ -522,6 +770,15 @@ export interface operations {
             };
             /** @description Unprocessable Content */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -645,7 +902,9 @@ export interface operations {
     update_status_api_admin_flights__flight_id__status_patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Admin-Token"?: string | null;
+            };
             path: {
                 flight_id: string;
             };
@@ -666,6 +925,15 @@ export interface operations {
                     "application/json": components["schemas"]["FlightDTO"];
                 };
             };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description Not Found */
             404: {
                 headers: {
@@ -675,13 +943,229 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    book_seats_api_admin_flights__flight_id__seats_book_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Token"?: string | null;
+            };
+            path: {
+                flight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookSeatsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminResultOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    lock_seats_api_admin_flights__flight_id__seats_lock_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Token"?: string | null;
+            };
+            path: {
+                flight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LockSeatsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminResultOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    release_seats_api_admin_flights__flight_id__seats_release_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Token"?: string | null;
+            };
+            path: {
+                flight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeatSelectorIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleasedOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    reset_flight_api_admin_flights__flight_id__reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Admin-Token"?: string | null;
+            };
+            path: {
+                flight_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
         };

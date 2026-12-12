@@ -43,6 +43,12 @@ export function SeatMap({ flight, onSeatClick }: SeatMapProps) {
       queryClient.setQueryData<SeatMapDto>(key, event.payload as unknown as SeatMapDto);
       return;
     }
+    if (event.type === "flight.resync") {
+      // Admin reset/bulk: discards deltas and refetches the authoritative snapshot.
+      seqRef.current = 0;
+      void queryClient.invalidateQueries({ queryKey: key });
+      return;
+    }
     if (event.seq > seqRef.current + 1) {
       void queryClient.invalidateQueries({ queryKey: key });
       return;

@@ -12,6 +12,11 @@ export function OccupancyDashboard({ flightId }: { flightId: string }) {
   const seqRef = useRef(0);
 
   const handle = (event: RealtimeEvent) => {
+    if (event.type === "flight.resync") {
+      // Admin reset/bulk: refetch the authoritative occupancy instead of patching deltas.
+      void queryClient.invalidateQueries({ queryKey: occupancyQueryKey(flightId) });
+      return;
+    }
     if (event.type === "flight.occupancy") {
       queryClient.setQueryData<OccupancyDto>(
         occupancyQueryKey(flightId),
