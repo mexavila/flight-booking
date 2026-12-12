@@ -16,7 +16,6 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.application.admin.selector import SeatSelector, SeatSelectorResolver, SeatStatus
-from app.application.mark_flight_departed import MarkFlightDeparted
 from app.domain.booking_code import random_code
 from app.domain.booking_repository import BookingConflict, BookingRepository
 from app.domain.bookings import Passenger
@@ -29,7 +28,7 @@ from app.domain.lock_store import (
     SeatAlreadyLocked,
     SeatLockStore,
 )
-from app.domain.ports import Clock, FlightRepository
+from app.domain.ports import Clock, FlightDepartureMarker, FlightRepository
 from app.domain.seats import is_valid_seat
 from app.infrastructure.clock import SystemClock
 from app.infrastructure.redis_broker import RedisEventBroker
@@ -80,15 +79,14 @@ class _AdminSeatOperation:
         broker: RedisEventBroker,
         resolver: SeatSelectorResolver | None = None,
         clock: Clock | None = None,
+        departure_marker: FlightDepartureMarker | None = None,
     ) -> None:
         self._flights = flights
         self._locks = locks
         self._broker = broker
         self._resolver = resolver or SeatSelectorResolver()
         self._clock = clock or SystemClock()
-        self._bookability = EnsureFlightBookable(
-            self._clock, MarkFlightDeparted(flights, broker)
-        )
+        self._bookability = EnsureFlightBookable(self._clock, departure_marker)
 
     async def _require_flight(self, flight_id: str) -> Flight:
         flight = await self._flights.get(flight_id)
@@ -136,8 +134,9 @@ class AdminBookSeats(_AdminSeatOperation):
         broker: RedisEventBroker,
         resolver: SeatSelectorResolver | None = None,
         clock: Clock | None = None,
+        departure_marker: FlightDepartureMarker | None = None,
     ) -> None:
-        super().__init__(flights, locks, broker, resolver, clock)
+        super().__init__(flights, locks, broker, resolver, clock, departure_marker)
         self._bookings = bookings
 
     async def execute(
@@ -237,8 +236,9 @@ class AdminLockSeats(_AdminSeatOperation):
         max_ttl_seconds: int = 3600,
         resolver: SeatSelectorResolver | None = None,
         clock: Clock | None = None,
+        departure_marker: FlightDepartureMarker | None = None,
     ) -> None:
-        super().__init__(flights, locks, broker, resolver, clock)
+        super().__init__(flights, locks, broker, resolver, clock, departure_marker)
         self._bookings = bookings
         self._max_ttl = max_ttl_seconds
 

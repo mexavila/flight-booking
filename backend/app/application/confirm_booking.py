@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from app.application.mark_flight_departed import MarkFlightDeparted
 from app.domain.booking_code import random_code
 from app.domain.booking_repository import BookingConflict, BookingRepository
 from app.domain.bookings import Booking, Passenger
@@ -22,7 +21,7 @@ from app.domain.flight_bookability import EnsureFlightBookable
 from app.domain.flights import FlightStatus
 from app.domain.lock_store import LockExpired, SeatLockStore
 from app.domain.payments import CardDetails, PaymentDeclined, PaymentGateway
-from app.domain.ports import Clock, FlightRepository
+from app.domain.ports import Clock, FlightDepartureMarker, FlightRepository
 from app.domain.seat_errors import (
     InvalidSeatError,
     LockExpiredError,
@@ -45,6 +44,7 @@ class ConfirmBooking:
         payments: PaymentGateway,
         broker: RedisEventBroker,
         clock: Clock | None = None,
+        departure_marker: FlightDepartureMarker | None = None,
     ) -> None:
         self._flights = flights
         self._bookings = bookings
@@ -52,9 +52,7 @@ class ConfirmBooking:
         self._payments = payments
         self._broker = broker
         self._clock = clock or SystemClock()
-        self._bookability = EnsureFlightBookable(
-            self._clock, MarkFlightDeparted(flights, broker)
-        )
+        self._bookability = EnsureFlightBookable(self._clock, departure_marker)
 
     async def execute(
         self,

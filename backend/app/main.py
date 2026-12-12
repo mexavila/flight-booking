@@ -16,7 +16,10 @@ from app.api.ws import WsManager
 from app.api.ws import router as ws_router
 from app.application.admin.simulate import DemandSimulator
 from app.application.admin.use_cases import AdminBookSeats, AdminLockSeats
+from app.application.flight_departure_scheduler import FlightDepartureScheduler
+from app.application.mark_flight_departed import MarkFlightDeparted
 from app.config import Settings, get_settings
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.rebuild import BookedSetRebuilder
 from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_client import create_redis
@@ -31,15 +34,21 @@ def build_simulator(redis: Redis, settings: Settings) -> DemandSimulator:
     locks = RedisSeatLockStore(redis, settings.max_seats_per_session)
     flights = SessionScopedFlights()
     bookings = SessionScopedBookings()
+    departure_marker = MarkFlightDeparted(
+        flights, locks, broker, bookings.booked_seats
+    )
     return DemandSimulator(
         flights,  # type: ignore[arg-type]
-        AdminBookSeats(flights, bookings, locks, broker),  # type: ignore[arg-type]
+        AdminBookSeats(
+            flights, bookings, locks, broker, departure_marker=departure_marker
+        ),  # type: ignore[arg-type]
         AdminLockSeats(
             flights,  # type: ignore[arg-type]
             bookings,  # type: ignore[arg-type]
             locks,
             broker,
             max_ttl_seconds=settings.admin_lock_ttl_max_seconds,
+            departure_marker=departure_marker,
         ),
     )
 
@@ -59,12 +68,30 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.sweeper = sweeper
     await sweeper.start()
     app.state.simulator = build_simulator(redis, settings)
+    departure_flights = SessionScopedFlights()
+    departure_bookings = SessionScopedBookings()
+    departure_marker = MarkFlightDeparted(
+        departure_flights,
+        RedisSeatLockStore(redis, settings.max_seats_per_session),
+        RedisEventBroker(redis),
+        departure_bookings.booked_seats,
+        app.state.simulator.stop,
+    )
+    departure_scheduler = FlightDepartureScheduler(
+        departure_flights,
+        departure_marker,
+        settings.departure_check_interval_ms,
+        SystemClock(),
+    )
+    app.state.departure_scheduler = departure_scheduler
+    await departure_scheduler.start()
     with suppress(Exception):  # DB may be unreachable in some test setups
         store = RedisSeatLockStore(redis, settings.max_seats_per_session)
         await BookedSetRebuilder(store).rebuild_all()
     try:
         yield
     finally:
+        await departure_scheduler.stop()
         await app.state.simulator.stop_all()
         await sweeper.stop()
         await app.state.ws_manager.aclose()

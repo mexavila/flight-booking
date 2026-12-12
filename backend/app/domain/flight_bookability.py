@@ -6,7 +6,9 @@ from app.domain.seat_errors import FlightDepartedError, FlightNotBookableError
 
 
 class EnsureFlightBookable:
-    def __init__(self, clock: Clock, departure_marker: FlightDepartureMarker) -> None:
+    def __init__(
+        self, clock: Clock, departure_marker: FlightDepartureMarker | None
+    ) -> None:
         self._clock = clock
         self._departure_marker = departure_marker
 
@@ -16,7 +18,9 @@ class EnsureFlightBookable:
         now = self._clock.now()
         if flight.is_departed(now):
             if flight.status is not FlightStatus.DEPARTED:
-                current = await self._departure_marker.execute(flight.id)
+                if self._departure_marker is None:
+                    raise RuntimeError("departure marker is required for a due flight")
+                current = await self._departure_marker.execute(flight)
                 if current is not None:
                     flight = current
             if flight.is_departed(now):

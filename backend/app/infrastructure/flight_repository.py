@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -35,6 +35,24 @@ class SqlFlightRepository:
         row = await self._session.get(FlightModel, flight_id)
         return row.to_domain() if row else None
 
+    async def departure_candidates(self, now: datetime) -> list[Flight]:
+        stmt = (
+            select(FlightModel)
+            .where(
+                FlightModel.status.in_(
+                    [
+                        FlightStatus.SCHEDULED.value,
+                        FlightStatus.DELAYED.value,
+                        FlightStatus.SOLD_OUT.value,
+                    ]
+                ),
+                FlightModel.departure_at <= now,
+            )
+            .order_by(FlightModel.departure_at)
+        )
+        result = await self._session.scalars(stmt)
+        return [row.to_domain() for row in result]
+
     async def update_status(self, flight_id: str, status: FlightStatus) -> Flight | None:
         row = await self._session.get(FlightModel, flight_id)
         if row is None:
@@ -43,11 +61,15 @@ class SqlFlightRepository:
         await self._session.commit()
         return row.to_domain()
 
-    async def mark_departed_if_active(self, flight_id: str) -> Flight | None:
+    async def mark_departed_if_active(
+        self, flight_id: str, departure_at: datetime, delay_minutes: int
+    ) -> Flight | None:
         stmt = (
             update(FlightModel)
             .where(
                 FlightModel.id == flight_id,
+                FlightModel.departure_at == departure_at,
+                FlightModel.delay_minutes == delay_minutes,
                 FlightModel.status.in_(
                     [
                         FlightStatus.SCHEDULED.value,

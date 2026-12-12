@@ -96,7 +96,7 @@ SNAPSHOT = {
 
 
 @pytest.fixture
-def wired():
+def wired(no_background_lifespan):
     from app import main as main_module
 
     broker = Broker()
@@ -107,6 +107,7 @@ def wired():
         return SNAPSHOT
 
     app = main_module.create_app()
+    app.router.lifespan_context = no_background_lifespan
     app.state.ws_manager = manager
     app.state.redis = fake_redis
     app.state.seat_snapshot_builder = snapshot_builder

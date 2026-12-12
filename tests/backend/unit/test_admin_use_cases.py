@@ -51,7 +51,9 @@ class Repo:
         self.status_updates.append(status)
         return self.flight
 
-    async def mark_departed_if_active(self, _id: str) -> Flight | None:
+    async def mark_departed_if_active(
+        self, _id: str, _departure_at: datetime, _delay_minutes: int
+    ) -> Flight | None:
         if self.flight.status not in (
             FlightStatus.SCHEDULED,
             FlightStatus.DELAYED,
@@ -128,12 +130,28 @@ class Broker:
         self.global_events.append((etype, payload))
 
 
+class DepartureMarker:
+    def __init__(self, repo: Repo) -> None:
+        self._repo = repo
+
+    async def execute(self, flight: Flight) -> Flight | None:
+        return await self._repo.mark_departed_if_active(
+            flight.id, flight.departure_at, flight.delay_minutes
+        )
+
+
 def _book(
     bookings: Bookings, broker: Broker, repo: Repo | None = None, clock=None
 ) -> AdminBookSeats:
+    flight_repo = repo or Repo()
     return AdminBookSeats(
-        (repo or Repo()), bookings, FakeSeatLockStore(), broker, clock=clock  # type: ignore[arg-type]
-    )
+        flight_repo,
+        bookings,
+        FakeSeatLockStore(),
+        broker,
+        clock=clock,
+        departure_marker=DepartureMarker(flight_repo),
+    )  # type: ignore[arg-type]
 
 
 async def test_book_selected_seats_creates_one_booking() -> None:
@@ -162,10 +180,16 @@ async def test_admin_book_after_departure_is_rejected(fake_clock) -> None:
 
 async def test_admin_lock_after_departure_is_rejected(fake_clock) -> None:
     fake_clock.set(datetime(2030, 1, 3, 6, 0, tzinfo=UTC))
+    repo = Repo()
     store = FakeSeatLockStore()
     use_case = AdminLockSeats(
-        Repo(), Bookings(), store, Broker(), clock=fake_clock  # type: ignore[arg-type]
-    )
+        repo,
+        Bookings(),
+        store,
+        Broker(),
+        clock=fake_clock,
+        departure_marker=DepartureMarker(repo),
+    )  # type: ignore[arg-type]
 
     with pytest.raises(FlightDepartedError):
         await use_case.execute(FLIGHT, SeatSelector(seats=["1A"]), ttl_seconds=60)

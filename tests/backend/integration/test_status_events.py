@@ -95,12 +95,13 @@ class StubRepo:
 
 
 @pytest.fixture
-def wired():
+def wired(no_background_lifespan):
     from app import main as main_module
 
     broker = Broker()
     manager = WsManager(redis=None, pubsub_factory=broker.factory)  # type: ignore[arg-type]
     app = main_module.create_app()
+    app.router.lifespan_context = no_background_lifespan
     yield app, broker, manager, FakeRedis(broker)
 
 

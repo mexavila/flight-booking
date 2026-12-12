@@ -20,8 +20,8 @@ class DepartureMarker:
         self.result = result
         self.flight_ids: list[str] = []
 
-    async def execute(self, flight_id: str) -> Flight | None:
-        self.flight_ids.append(flight_id)
+    async def execute(self, flight: Flight) -> Flight | None:
+        self.flight_ids.append(flight.id)
         return self.result
 
 

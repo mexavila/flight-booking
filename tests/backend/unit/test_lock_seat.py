@@ -52,7 +52,9 @@ class FakeRepo:
     async def update_status(self, _id: str, _status: FlightStatus) -> Flight | None:
         return None
 
-    async def mark_departed_if_active(self, _id: str) -> Flight | None:
+    async def mark_departed_if_active(
+        self, _id: str, _departure_at: datetime, _delay_minutes: int
+    ) -> Flight | None:
         if self._flight is None or self._flight.status not in (
             FlightStatus.SCHEDULED,
             FlightStatus.DELAYED,
@@ -81,8 +83,26 @@ def _lock_seat(
     broker: FakeBroker,
     status=FlightStatus.SCHEDULED,
     clock=None,
+    departure_marker=None,
 ) -> LockSeat:
-    return LockSeat(FakeRepo(_flight(status)), store, broker, clock=clock)  # type: ignore[arg-type]
+    repo = FakeRepo(_flight(status))
+    return LockSeat(
+        repo,
+        store,
+        broker,
+        clock=clock,
+        departure_marker=departure_marker or FakeDepartureMarker(repo),
+    )  # type: ignore[arg-type]
+
+
+class FakeDepartureMarker:
+    def __init__(self, repo: FakeRepo) -> None:
+        self._repo = repo
+
+    async def execute(self, flight: Flight) -> Flight | None:
+        return await self._repo.mark_departed_if_active(
+            flight.id, flight.departure_at, flight.delay_minutes
+        )
 
 
 async def test_lock_publishes_seat_locked() -> None:
@@ -140,11 +160,13 @@ async def test_lock_on_cancelled_flight_is_409() -> None:
 async def test_lock_at_departure_is_rejected(fake_clock) -> None:
     fake_clock.set(datetime(2030, 1, 2, 0, 0, tzinfo=UTC))
     store, broker = FakeSeatLockStore(), FakeBroker()
+    repo = FakeRepo(_flight(departure_at=datetime(2030, 1, 2, 0, 0, tzinfo=UTC)))
     use_case = LockSeat(
-        FakeRepo(_flight(departure_at=datetime(2030, 1, 2, 0, 0, tzinfo=UTC))),
+        repo,
         store,
         broker,
         clock=fake_clock,
+        departure_marker=FakeDepartureMarker(repo),
     )  # type: ignore[arg-type]
 
     with pytest.raises(FlightDepartedError):
@@ -154,17 +176,15 @@ async def test_lock_at_departure_is_rejected(fake_clock) -> None:
 async def test_lock_remains_available_before_delayed_departure(fake_clock) -> None:
     fake_clock.set(datetime(2030, 1, 2, 6, 44, 59, tzinfo=UTC))
     store, broker = FakeSeatLockStore(), FakeBroker()
+    repo = FakeRepo(
+        _flight(
+            FlightStatus.DELAYED,
+            datetime(2030, 1, 2, 6, 0, tzinfo=UTC),
+            delay_minutes=45,
+        )
+    )
     use_case = LockSeat(
-        FakeRepo(
-            _flight(
-                FlightStatus.DELAYED,
-                datetime(2030, 1, 2, 6, 0, tzinfo=UTC),
-                delay_minutes=45,
-            )
-        ),
-        store,
-        broker,
-        clock=fake_clock,
+        repo, store, broker, clock=fake_clock, departure_marker=FakeDepartureMarker(repo)
     )  # type: ignore[arg-type]
 
     assert await use_case.execute("f1", "1A", "me") > 0
@@ -178,10 +198,15 @@ async def test_release_after_departure_is_a_no_op(fake_clock) -> None:
     fake_clock.set(datetime(2030, 1, 1, 23, 59, tzinfo=UTC))
     store, broker = FakeSeatLockStore(), FakeBroker()
     repo = FakeRepo(_flight())
-    await LockSeat(repo, store, broker, clock=fake_clock).execute("f1", "1A", "me")  # type: ignore[arg-type]
+    marker = FakeDepartureMarker(repo)
+    await LockSeat(
+        repo, store, broker, clock=fake_clock, departure_marker=marker
+    ).execute("f1", "1A", "me")  # type: ignore[arg-type]
     original_events = list(broker.events)
     fake_clock.set(datetime(2030, 1, 2, 0, 0, tzinfo=UTC))
-    release = ReleaseSeat(repo, store, broker, clock=fake_clock)  # type: ignore[arg-type]
+    release = ReleaseSeat(
+        repo, store, broker, clock=fake_clock, departure_marker=marker
+    )  # type: ignore[arg-type]
 
     await release.execute("f1", "1A", "me")
 

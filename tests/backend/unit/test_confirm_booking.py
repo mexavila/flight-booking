@@ -54,7 +54,9 @@ class Repo:
         self.status_updates.append(status)
         return self._flight
 
-    async def mark_departed_if_active(self, _id: str) -> Flight | None:
+    async def mark_departed_if_active(
+        self, _id: str, _departure_at: datetime, _delay_minutes: int
+    ) -> Flight | None:
         if self._flight.status not in (
             FlightStatus.SCHEDULED,
             FlightStatus.DELAYED,
@@ -63,6 +65,16 @@ class Repo:
             return None
         self._flight = self._flight.with_status(FlightStatus.DEPARTED)
         return self._flight
+
+
+class DepartureMarker:
+    def __init__(self, repo: Repo) -> None:
+        self._repo = repo
+
+    async def execute(self, flight: Flight) -> Flight | None:
+        return await self._repo.mark_departed_if_active(
+            flight.id, flight.departure_at, flight.delay_minutes
+        )
 
 
 class Bookings:
@@ -135,7 +147,13 @@ class Broker:
 
 
 def _use_case(
-    repo=None, bookings=None, locks=None, payments=None, broker=None, clock=None
+    repo=None,
+    bookings=None,
+    locks=None,
+    payments=None,
+    broker=None,
+    clock=None,
+    departure_marker=None,
 ) -> ConfirmBooking:
     return ConfirmBooking(  # type: ignore[arg-type]
         repo or Repo(),
@@ -144,6 +162,7 @@ def _use_case(
         payments or Payments(),
         broker or Broker(),
         clock=clock,
+        departure_marker=departure_marker,
     )
 
 
@@ -194,7 +213,13 @@ async def test_confirm_with_valid_lock_after_departure_is_rejected(fake_clock) -
 
     with pytest.raises(FlightDepartedError):
         await _confirm(
-            _use_case(repo=repo, bookings=bookings, broker=broker, clock=fake_clock)
+            _use_case(
+                repo=repo,
+                bookings=bookings,
+                broker=broker,
+                clock=fake_clock,
+                departure_marker=DepartureMarker(repo),
+            )
         )
 
     assert bookings.created == []

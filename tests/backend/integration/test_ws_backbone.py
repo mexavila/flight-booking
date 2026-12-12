@@ -68,12 +68,13 @@ class Broker:
 
 
 @pytest.fixture
-def ws_app():
+def ws_app(no_background_lifespan):
     from app import main as main_module
 
     broker = Broker()
     manager = WsManager(redis=None, pubsub_factory=broker.factory)  # type: ignore[arg-type]
     app = main_module.create_app()
+    app.router.lifespan_context = no_background_lifespan
     yield app, broker, manager
 
 

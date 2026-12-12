@@ -31,13 +31,21 @@ class SessionScopedFlights:
         async with self._factory() as session:
             return await SqlFlightRepository(session).search(*args)
 
+    async def departure_candidates(self, now: datetime) -> list[Flight]:
+        async with self._factory() as session:
+            return await SqlFlightRepository(session).departure_candidates(now)
+
     async def update_status(self, flight_id: str, status: FlightStatus) -> Flight | None:
         async with self._factory() as session:
             return await SqlFlightRepository(session).update_status(flight_id, status)
 
-    async def mark_departed_if_active(self, flight_id: str) -> Flight | None:
+    async def mark_departed_if_active(
+        self, flight_id: str, departure_at: datetime, delay_minutes: int
+    ) -> Flight | None:
         async with self._factory() as session:
-            return await SqlFlightRepository(session).mark_departed_if_active(flight_id)
+            return await SqlFlightRepository(session).mark_departed_if_active(
+                flight_id, departure_at, delay_minutes
+            )
 
     async def set_status_and_delay(
         self, flight_id: str, status: FlightStatus, delay_minutes: int

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     lock_ttl_seconds: int = 420
     max_seats_per_session: int = 4
     sweeper_interval_ms: int = 1000
+    departure_check_interval_ms: int = 5000
     app_timezone: str = "America/Bogota"
     occupancy_coalesce_ms: int = 250
     cors_origins: str = "http://localhost:5173"

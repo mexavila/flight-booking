@@ -1,6 +1,7 @@
 """Shared pytest fixtures for backend tests (SQLite + fakeredis, no Docker required)."""
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -31,6 +32,15 @@ class FakeClock:
 @pytest.fixture
 def fake_clock() -> FakeClock:
     return FakeClock(datetime(2026, 12, 12, tzinfo=UTC))
+
+
+@pytest.fixture
+def no_background_lifespan():
+    @asynccontextmanager
+    async def _lifespan(_app):
+        yield
+
+    return _lifespan
 
 
 @pytest.fixture

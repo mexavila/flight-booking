@@ -10,7 +10,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.application.mark_flight_departed import MarkFlightDeparted
 from app.config import get_settings
 from app.domain.errors import NotFound
 from app.domain.flight_bookability import EnsureFlightBookable
@@ -22,7 +21,7 @@ from app.domain.lock_store import (
     SeatAlreadyLocked,
     SeatLockStore,
 )
-from app.domain.ports import Clock, FlightRepository
+from app.domain.ports import Clock, FlightDepartureMarker, FlightRepository
 from app.domain.seat_errors import (
     InvalidSeatError,
     MaxSeatsError,
@@ -51,6 +50,7 @@ class LockSeat:
         max_seats: int | None = None,
         occupancy: OccupancyNotifier | None = None,
         clock: Clock | None = None,
+        departure_marker: FlightDepartureMarker | None = None,
     ) -> None:
         self._flights = flights
         self._locks = locks
@@ -59,9 +59,7 @@ class LockSeat:
         self._max = max_seats if max_seats is not None else get_settings().max_seats_per_session
         self._occupancy = occupancy
         self._clock = clock or SystemClock()
-        self._bookability = EnsureFlightBookable(
-            self._clock, MarkFlightDeparted(flights, broker)
-        )
+        self._bookability = EnsureFlightBookable(self._clock, departure_marker)
 
     async def execute(self, flight_id: str, seat: str, session_id: str) -> int:
         flight = await self._require_bookable(flight_id)
