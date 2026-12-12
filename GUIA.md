@@ -29,10 +29,10 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            6
-Next step:        P6.1
-Branch:           feature/docs
-Last full green:  2026-12-11 (lint, api, web, build)
+Phase:            6 (complete)
+Next step:        none — project delivered (v1.0.0)
+Branch:           feature/docs → merged to main
+Last full green:  2026-12-11 (lint, api 146 tests @ 96.4% cov, web 35 tests, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
 ```
@@ -203,29 +203,32 @@ Blocked:          no
 
 ---
 ## 11. PHASE 6 — Documentation & delivery · branch `feature/docs`
-- [ ] **P6.1 README.md (Spanish)** — summary, local run (`docker compose up --build` and non-docker), URLs, seed, how to test realtime with 2 tabs, link to `docs/`, short Mermaid architecture.
-- [ ] **P6.2 docs/architecture.md** — Mermaid diagram, justification (modular monolith hexagonal), concurrency (Redis Lua + UNIQUE + sweeper), realtime (snapshot + deltas + `seq`), key decisions & trade-offs, per `skills/docs-deliverables`.
-- [ ] **P6.3 docs/ia.md** — tools+models, key prompts, cases where AI was wrong and how it was fixed, time saved — built from `.agents/ai-log.md`.
-- [ ] **P6.4 docs/scaling.md** — fill "Resultados" from P5.3; keep improvement roadmap.
-- [ ] **P6.5 Defense prep** — `docs/sustentacion.md`: 2-min pitch, architecture walkthrough order, demo script (2 tabs), 10 likely questions with answers (why Redis locks, why not Postgres-only, what if Redis dies, how to scale, why WS vs SSE, trade-offs).
-- [ ] **P6.6 Final checklist (from the PDF)** — tick each in §12, full gate green from a clean clone (`git clone` → README steps work). Merge; tag `v1.0.0`.
+- [x] **P6.1 README.md (Spanish)** — summary, local run (`docker compose up --build` and non-docker), URLs, seed, how to test realtime with 2 tabs, link to `docs/`, short Mermaid architecture.
+- [x] **P6.2 docs/architecture.md** — Mermaid diagram, justification (modular monolith hexagonal), concurrency (Redis Lua + UNIQUE + sweeper), realtime (snapshot + deltas + `seq`), key decisions & trade-offs, per `skills/docs-deliverables`.
+- [x] **P6.3 docs/ia.md** — tools+models, key prompts, cases where AI was wrong and how it was fixed, time saved — built from `.agents/ai-log.md`.
+- [x] **P6.4 docs/scaling.md** — fill "Resultados" from P5.3; keep improvement roadmap.
+- [x] **P6.5 Defense prep** — `docs/sustentacion.md`: 2-min pitch, architecture walkthrough order, demo script (2 tabs), 10 likely questions with answers (why Redis locks, why not Postgres-only, what if Redis dies, how to scale, why WS vs SSE, trade-offs).
+- [x] **P6.6 Final checklist (from the PDF)** — tick each in §12, full gate green from a clean clone (`git clone` → README steps work). Merge; tag `v1.0.0`.
 
 ---
 ## 12. Final delivery checklist (PDF §7)
-- [ ] Backend runs without console errors
-- [ ] Frontend shows flights and the interactive seat map
-- [ ] Seat selection reflects in real time between two tabs/browsers
-- [ ] Temporary lock time limit handled (expiry frees the seat)
-- [ ] README with detailed install/run steps
-- [ ] `docs/ia.md` and `docs/architecture.md` complete
-- [ ] Clean code, good error handling, separation of responsibilities
-- [ ] Ready for the 30-minute defense
+- [x] Backend runs without console errors
+- [x] Frontend shows flights and the interactive seat map
+- [x] Seat selection reflects in real time between two tabs/browsers
+- [x] Temporary lock time limit handled (expiry frees the seat)
+- [x] README with detailed install/run steps
+- [x] `docs/ia.md` and `docs/architecture.md` complete
+- [x] Clean code, good error handling, separation of responsibilities
+- [x] Ready for the 30-minute defense
 
 ---
 ## 13. Deviations from the plan (append only)
 | Date | Step | What changed and why | Approved by user? |
 |---|---|---|---|
-| | | | |
+| 2026-12-11 | P0.4 | Live `docker compose up` health deferred to P1.1 (needs alembic+seed). Config validated + api image built in P0.4; full-stack health verified in P1.1/P5.3. | autonomous mode |
+| 2026-12-11 | P5.3 | Load-test tuning: compose runs 8 uvicorn workers, PG `max_connections=400`, pool 20+10; locust think-time 1–3 s. Root cause of failures was DB pool exhaustion, documented in docs/scaling.md. | autonomous mode |
+| 2026-12-11 | P3.2 | Email validated with a regex instead of adding `email-validator` (not a GUIA-listed dependency). | autonomous mode |
+| 2026-12-11 | P2.5/P4.2 | WS/occupancy tests use an injectable pub/sub factory + background `listen()` collector (fakeredis `get_message` unreliable, cross-loop publish deadlocks). Production code uses real Redis pub/sub. | autonomous mode |
 
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
@@ -258,4 +261,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P5.2 (Redis rate limiter, 429 on lock) · ALL GREEN 146 tests · next P5.3
 2026-12-11 · Codex · P5.3 (locust profile, docker 8 workers + PG max_connections=400 + pool tuning) · load 1000 users realistic ramp: 0.3% fails, p95 lock ~8s; aggressive ramp 16% (burst limit documented) · results in docs/scaling.md · next P5.4 · root cause was DB pool/Postgres max_connections, not Redis locks
 2026-12-11 · Codex · P5.4+P5.5 (AsyncState loading/error/empty with retry, WS reconnect tests, accessibility) · ALL GREEN · merged to main · next P6.1
+2026-12-11 · Codex · P6.1-P6.6 (README, architecture.md, ia.md, scaling results, sustentacion.md, checklist §12) · ALL GREEN 146 api / 35 web · merged, tagged v1.0.0 · DONE
 ```
