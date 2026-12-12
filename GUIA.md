@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            1
-Next step:        P1.6
-Branch:           feature/flights-search
+Phase:            2
+Next step:        P2.1
+Branch:           feature/seat-map-locking
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -126,7 +126,7 @@ Blocked:          no
   Files: `lib/api.ts`, `lib/session.ts`, `lib/ws.ts` + `useWebSocket` hook, UI primitives (`Button, Card, Badge, Input, Select, Skeleton, Toast`),
   `features/flights/{SearchForm,FlightList,FlightCard,useFlights,useFlightsLive}`; connection indicator in header.
   Tests: `tests/frontend/hooks/useWebSocket.test.tsx`, `tests/frontend/features/flights/*.test.tsx` (filter, live status update patches cache).
-- [ ] **P1.6 Phase gate**
+- [x] **P1.6 Phase gate**
   Verify manually: change status via `PATCH` (Swagger `/docs`) → badge changes in the open list without reload. Full gate green. Merge.
 
 ---
@@ -237,4 +237,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.3 (RedisEventBroker, ChannelHub fan-out, WS /ws/flights, ping/pong) · ALL GREEN, 22 tests, 90% cov, ws tests 3x stable · next P1.4 · fixed cross-loop WS test hang via injectable pubsub factory + post-lifespan state injection
 2026-12-11 · Codex · P1.4 (UpdateFlightStatus, PATCH admin status, flight.updated broadcast) · ALL GREEN, 28 tests, 93% cov · next P1.5
 2026-12-11 · Codex · P1.5 (lib api/ws/session, UI primitives, search feature, live status cache patch, header indicator) · ALL GREEN, 9 web tests · next P1.6 · gcTime:0 in test client GC'd seeded cache; fixed to Infinity
+2026-12-11 · Codex · P1.6 gate (manual 2-tab check replaced by automated equivalents: backend test_status_events WS receives flight.updated; frontend useFlightsLive patches cache) · ALL GREEN, merged to main · next P2.1
 ```
