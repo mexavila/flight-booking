@@ -1,0 +1,80 @@
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+
+export function getSessionId(): string {
+  const key = "fb_session_id";
+  let id = sessionStorage.getItem(key);
+  if (!id) {
+    id = crypto.randomUUID();
+    sessionStorage.setItem(key, id);
+  }
+  return id;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+}
+
+export class ApiClientError extends Error {
+  code: string;
+  status: number;
+
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      "X-Session-Id": getSessionId(),
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!response.ok) {
+    let body: ApiError = { code: "UNKNOWN", message: "Error inesperado" };
+    try {
+      body = (await response.json()) as ApiError;
+    } catch {
+      /* non-JSON error */
+    }
+    throw new ApiClientError(body.code, body.message, response.status);
+  }
+  if (response.status === 204) {
+    return undefined as T;
+  }
+  return (await response.json()) as T;
+}
+
+export interface Flight {
+  id: string;
+  origin: string;
+  destination: string;
+  departure_at: string;
+  price: number;
+  status: "SCHEDULED" | "DELAYED" | "CANCELLED" | "SOLD_OUT";
+  seat_rows: number;
+  seat_cols: string;
+}
+
+export interface SearchParams {
+  origin?: string;
+  destination?: string;
+  date?: string;
+}
+
+export const api = {
+  searchFlights: (params: SearchParams): Promise<Flight[]> => {
+    const query = new URLSearchParams();
+    if (params.origin) query.set("origin", params.origin);
+    if (params.destination) query.set("destination", params.destination);
+    if (params.date) query.set("date", params.date);
+    const qs = query.toString();
+    return request<Flight[]>(`/api/flights${qs ? `?${qs}` : ""}`);
+  },
+  getFlight: (id: string): Promise<Flight> => request<Flight>(`/api/flights/${id}`),
+};

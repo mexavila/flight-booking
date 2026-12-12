@@ -1,4 +1,8 @@
 import { Route, Routes } from "react-router-dom";
+import { Header } from "@/components/Header";
+import { ToastProvider } from "@/components/Toast";
+import { SearchPage } from "@/features/flights/SearchPage";
+import { ConnectionProvider, useConnection } from "@/lib/connection";
 
 function Placeholder({ title }: { title: string }) {
   return (
@@ -8,14 +12,28 @@ function Placeholder({ title }: { title: string }) {
   );
 }
 
+function Shell() {
+  const { status } = useConnection();
+  return (
+    <>
+      <Header status={status} />
+      <Routes>
+        <Route path="/" element={<SearchPage />} />
+        <Route path="/flights/:id" element={<Placeholder title="Mapa de asientos" />} />
+        <Route path="/checkout" element={<Placeholder title="Checkout" />} />
+        <Route path="/ticket/:code" element={<Placeholder title="Ticket" />} />
+        <Route path="/dashboard/:id" element={<Placeholder title="Ocupación" />} />
+      </Routes>
+    </>
+  );
+}
+
 export function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Placeholder title="Buscar vuelos" />} />
-      <Route path="/flights/:id" element={<Placeholder title="Mapa de asientos" />} />
-      <Route path="/checkout" element={<Placeholder title="Checkout" />} />
-      <Route path="/ticket/:code" element={<Placeholder title="Ticket" />} />
-      <Route path="/dashboard/:id" element={<Placeholder title="Ocupación" />} />
-    </Routes>
+    <ConnectionProvider>
+      <ToastProvider>
+        <Shell />
+      </ToastProvider>
+    </ConnectionProvider>
   );
 }

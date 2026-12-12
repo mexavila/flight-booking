@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            1
-Next step:        P1.5
+Next step:        P1.6
 Branch:           feature/flights-search
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -122,7 +122,7 @@ Blocked:          no
 - [x] **P1.4 Flight status changes**
   Files: use case `UpdateFlightStatus`, `PATCH /api/admin/flights/{id}/status`, emits `flight.updated`.
   Tests: unit + integration (WS client receives `flight.updated` after PATCH).
-- [ ] **P1.5 Frontend search**
+- [x] **P1.5 Frontend search**
   Files: `lib/api.ts`, `lib/session.ts`, `lib/ws.ts` + `useWebSocket` hook, UI primitives (`Button, Card, Badge, Input, Select, Skeleton, Toast`),
   `features/flights/{SearchForm,FlightList,FlightCard,useFlights,useFlightsLive}`; connection indicator in header.
   Tests: `tests/frontend/hooks/useWebSocket.test.tsx`, `tests/frontend/features/flights/*.test.tsx` (filter, live status update patches cache).
@@ -236,4 +236,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.2 (ports, SqlFlightRepository, SearchFlights/GetFlight, flights router, error handler, export_contracts + make types) · ALL GREEN, 20 tests, 91% cov · next P1.3
 2026-12-11 · Codex · P1.3 (RedisEventBroker, ChannelHub fan-out, WS /ws/flights, ping/pong) · ALL GREEN, 22 tests, 90% cov, ws tests 3x stable · next P1.4 · fixed cross-loop WS test hang via injectable pubsub factory + post-lifespan state injection
 2026-12-11 · Codex · P1.4 (UpdateFlightStatus, PATCH admin status, flight.updated broadcast) · ALL GREEN, 28 tests, 93% cov · next P1.5
+2026-12-11 · Codex · P1.5 (lib api/ws/session, UI primitives, search feature, live status cache patch, header indicator) · ALL GREEN, 9 web tests · next P1.6 · gcTime:0 in test client GC'd seeded cache; fixed to Infinity
 ```
