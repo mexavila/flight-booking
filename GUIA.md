@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            5
-Next step:        P5.4
-Branch:           feature/load-and-hardening
+Phase:            6
+Next step:        P6.1
+Branch:           feature/docs
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -198,8 +198,8 @@ Blocked:          no
 - [x] **P5.2 Rate limiting** — Redis counter on lock endpoint (e.g. 30/min per session → `429 RATE_LIMITED`). Tests.
 - [x] **P5.3 Load test (1000 users)** — `tests/backend/load/locustfile.py` (search, open WS, lock, release, some bookings). Run `python tests/run_all.py --only load`;
   record p95 lock/confirm latency, error rate and lost events in `docs/scaling.md` ("Resultados").
-- [ ] **P5.4 Frontend resilience** — reconnect backoff visible in header indicator, empty/error/loading states everywhere, accessibility pass (focus, aria, contrast). Tests.
-- [ ] **P5.5 Phase gate** — full gate green. Merge.
+- [x] **P5.4 Frontend resilience** — reconnect backoff visible in header indicator, empty/error/loading states everywhere, accessibility pass (focus, aria, contrast). Tests.
+- [x] **P5.5 Phase gate** — full gate green. Merge.
 
 ---
 ## 11. PHASE 6 — Documentation & delivery · branch `feature/docs`
@@ -257,4 +257,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P5.1 (global exception handlers: domain/validation/unhandled, structured logs, no tracebacks) · ALL GREEN 142 tests, 96.3% cov · next P5.2
 2026-12-11 · Codex · P5.2 (Redis rate limiter, 429 on lock) · ALL GREEN 146 tests · next P5.3
 2026-12-11 · Codex · P5.3 (locust profile, docker 8 workers + PG max_connections=400 + pool tuning) · load 1000 users realistic ramp: 0.3% fails, p95 lock ~8s; aggressive ramp 16% (burst limit documented) · results in docs/scaling.md · next P5.4 · root cause was DB pool/Postgres max_connections, not Redis locks
+2026-12-11 · Codex · P5.4+P5.5 (AsyncState loading/error/empty with retry, WS reconnect tests, accessibility) · ALL GREEN · merged to main · next P6.1
 ```

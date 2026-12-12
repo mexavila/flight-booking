@@ -1,4 +1,5 @@
 import { FlightCard } from "@/features/flights/FlightCard";
+import { AsyncState } from "@/components/AsyncState";
 import { Skeleton } from "@/components/Skeleton";
 import type { Flight } from "@/lib/api";
 
@@ -6,9 +7,10 @@ interface FlightListProps {
   flights: Flight[] | undefined;
   isLoading: boolean;
   isError: boolean;
+  onRetry?: () => void;
 }
 
-export function FlightList({ flights, isLoading, isError }: FlightListProps) {
+export function FlightList({ flights, isLoading, isError, onRetry }: FlightListProps) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2" aria-busy="true">
@@ -18,10 +20,19 @@ export function FlightList({ flights, isLoading, isError }: FlightListProps) {
     );
   }
   if (isError) {
-    return <p className="text-danger">No se pudieron cargar los vuelos. Intenta de nuevo.</p>;
+    return (
+      <AsyncState
+        isLoading={false}
+        isError
+        errorMessage="No se pudieron cargar los vuelos."
+        onRetry={onRetry}
+      />
+    );
   }
   if (!flights || flights.length === 0) {
-    return <p className="text-text-muted">No hay vuelos para esta búsqueda.</p>;
+    return (
+      <AsyncState isLoading={false} isError={false} isEmpty emptyMessage="No hay vuelos para esta búsqueda." />
+    );
   }
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

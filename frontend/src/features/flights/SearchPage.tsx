@@ -21,7 +21,12 @@ export function SearchPage() {
     <main className="mx-auto flex max-w-6xl flex-col gap-6 p-4 md:p-8">
       <h1 className="text-xl font-semibold text-brand-900">Buscar vuelos</h1>
       <SearchForm onSearch={setParams} />
-      <FlightList flights={query.data} isLoading={query.isLoading} isError={query.isError} />
+      <FlightList
+        flights={query.data}
+        isLoading={query.isLoading}
+        isError={query.isError}
+        onRetry={() => void query.refetch()}
+      />
     </main>
   );
 }
