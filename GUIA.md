@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            5
-Next step:        P5.1
+Next step:        P5.2
 Branch:           feature/load-and-hardening
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -194,7 +194,7 @@ Blocked:          no
 
 ---
 ## 10. PHASE 5 — Hardening & load · branch `feature/load-and-hardening`
-- [ ] **P5.1 Errors & logging** — global exception handler, structured logs (flight_id, seat, session_id), no stack traces to clients. Tests for handler.
+- [x] **P5.1 Errors & logging** — global exception handler, structured logs (flight_id, seat, session_id), no stack traces to clients. Tests for handler.
 - [ ] **P5.2 Rate limiting** — Redis counter on lock endpoint (e.g. 30/min per session → `429 RATE_LIMITED`). Tests.
 - [ ] **P5.3 Load test (1000 users)** — `tests/backend/load/locustfile.py` (search, open WS, lock, release, some bookings). Run `python tests/run_all.py --only load`;
   record p95 lock/confirm latency, error rate and lost events in `docs/scaling.md` ("Resultados").
@@ -254,4 +254,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P4.1+P4.2 (GetOccupancy + endpoint, coalesced OccupancyPublisher wired into LockSeat) · ALL GREEN 138 tests · next P4.3 · fakeredis get_message unreliable; used a background listen() collector · burst asserts ≤5 msgs + correct final state
 2026-12-11 · Codex · P4.3 (dashboard page, Stat, stacked progress bar, live occupancy/snapshot events) · ALL GREEN 29 web tests · next P4.4
 2026-12-11 · Codex · P4.4 gate (tab-C check replaced by automated equivalents: lock schedules occupancy event + dashboard updates on flight.occupancy) · ALL GREEN · merged to main · next P5.1
+2026-12-11 · Codex · P5.1 (global exception handlers: domain/validation/unhandled, structured logs, no tracebacks) · ALL GREEN 142 tests, 96.3% cov · next P5.2
 ```
