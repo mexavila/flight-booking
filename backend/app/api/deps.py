@@ -9,6 +9,7 @@ from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.admin.reset_flight import AdminResetFlight
+from app.application.admin.simulate import DemandSimulator
 from app.application.admin.use_cases import (
     AdminBookSeats,
     AdminLockSeats,
@@ -201,6 +202,29 @@ AdminLockDep = Annotated[AdminLockSeats, Depends(get_admin_lock)]
 AdminReleaseDep = Annotated[AdminReleaseSeats, Depends(get_admin_release)]
 AdminResetDep = Annotated[AdminResetFlight, Depends(get_admin_reset)]
 
+
+def get_simulator(request: Request) -> DemandSimulator:
+    """The app-wide registry (one simulation per flight, shared by start/stop/list).
+
+    Created lazily and cached on `app.state`; the lifespan replaces it with the one
+    wired to the live Redis client and stops its tasks on shutdown.
+    """
+    simulator = getattr(request.app.state, "simulator", None)
+    if simulator is None:
+        from app.infrastructure.redis_client import create_redis
+        from app.main import build_simulator
+
+        redis = getattr(request.app.state, "redis", None)
+        if redis is None:
+            redis = create_redis()
+            request.app.state.redis = redis
+        simulator = build_simulator(redis, get_settings())
+        request.app.state.simulator = simulator
+    return simulator
+
+
+SimulatorDep = Annotated[DemandSimulator, Depends(get_simulator)]
+
 __all__ = [
     "SessionDep",
     "BrokerDep",
@@ -218,6 +242,7 @@ __all__ = [
     "AdminLockDep",
     "AdminReleaseDep",
     "AdminResetDep",
+    "SimulatorDep",
 ]
 
 

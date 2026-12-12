@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from redis.asyncio import Redis
 
 from app.api.admin import router as admin_router
 from app.api.bookings import router as bookings_router
@@ -13,12 +14,34 @@ from app.api.flights import router as flights_router
 from app.api.seats import router as seats_router
 from app.api.ws import WsManager
 from app.api.ws import router as ws_router
-from app.config import get_settings
+from app.application.admin.simulate import DemandSimulator
+from app.application.admin.use_cases import AdminBookSeats, AdminLockSeats
+from app.config import Settings, get_settings
 from app.infrastructure.rebuild import BookedSetRebuilder
 from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_client import create_redis
 from app.infrastructure.redis_lock_store import RedisSeatLockStore
+from app.infrastructure.session_scoped import SessionScopedBookings, SessionScopedFlights
 from app.infrastructure.sweeper import LockSweeper, SqlFlightIdsProvider
+
+
+def build_simulator(redis: Redis, settings: Settings) -> DemandSimulator:
+    """App-wide demand simulator with session-per-operation adapters."""
+    broker = RedisEventBroker(redis)
+    locks = RedisSeatLockStore(redis, settings.max_seats_per_session)
+    flights = SessionScopedFlights()
+    bookings = SessionScopedBookings()
+    return DemandSimulator(
+        flights,  # type: ignore[arg-type]
+        AdminBookSeats(flights, bookings, locks, broker),  # type: ignore[arg-type]
+        AdminLockSeats(
+            flights,  # type: ignore[arg-type]
+            bookings,  # type: ignore[arg-type]
+            locks,
+            broker,
+            max_ttl_seconds=settings.admin_lock_ttl_max_seconds,
+        ),
+    )
 
 
 @asynccontextmanager
@@ -35,12 +58,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.sweeper = sweeper
     await sweeper.start()
+    app.state.simulator = build_simulator(redis, settings)
     with suppress(Exception):  # DB may be unreachable in some test setups
         store = RedisSeatLockStore(redis, settings.max_seats_per_session)
         await BookedSetRebuilder(store).rebuild_all()
     try:
         yield
     finally:
+        await app.state.simulator.stop_all()
         await sweeper.stop()
         await app.state.ws_manager.aclose()
         await redis.aclose()

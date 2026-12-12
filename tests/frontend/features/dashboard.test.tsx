@@ -13,7 +13,16 @@ function renderDashboard() {
 }
 
 describe("OccupancyDashboard", () => {
-  beforeEach(() => installMockWebSocket());
+  beforeEach(() => {
+    installMockWebSocket();
+    // Each test owns its fetch mock; a previous test's mock must not leak in.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (globalThis as any).fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => OCC,
+    });
+  });
 
   it("renders the counters", async () => {
     renderDashboard();

@@ -79,8 +79,25 @@ async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     app.dependency_overrides[get_broker] = _broker
     app.dependency_overrides[get_lock_store] = _store
     app.dependency_overrides[get_rate_limiter] = _limiter
+    # App-wide simulator bound to THIS test's db + fakeredis (no real Postgres).
+    from app.application.admin.simulate import DemandSimulator
+    from app.application.admin.use_cases import AdminBookSeats, AdminLockSeats
+    from app.infrastructure.booking_repository import SqlBookingRepository
+    from app.infrastructure.flight_repository import SqlFlightRepository
+
+    flights_repo = SqlFlightRepository(db_session)
+    bookings_repo = SqlBookingRepository(db_session)
+    broker = RedisEventBroker(fake)
+    app.state.redis = fake
+    app.state.simulator = DemandSimulator(
+        flights_repo,  # type: ignore[arg-type]
+        AdminBookSeats(flights_repo, bookings_repo, store, broker),  # type: ignore[arg-type]
+        AdminLockSeats(flights_repo, bookings_repo, store, broker),  # type: ignore[arg-type]
+    )
+    app.state.sweeper = None
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
+    await app.state.simulator.stop_all()
     app.dependency_overrides.clear()
     await fake.aclose()
