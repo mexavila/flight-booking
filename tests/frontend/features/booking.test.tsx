@@ -28,10 +28,15 @@ const FLIGHT = {
   seat_cols: "ABCDEF",
 };
 
-function installBookingFetch(status: number, body: unknown): void {
+function installBookingFetch(
+  status: number,
+  body: unknown,
+  bookingRequests: RequestInit[] = [],
+): void {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (globalThis as any).fetch = vi.fn().mockImplementation((input: string) => {
+  (globalThis as any).fetch = vi.fn().mockImplementation((input: string, init?: RequestInit) => {
     const isFlightRequest = input.includes("/api/flights/f1");
+    if (!isFlightRequest) bookingRequests.push(init ?? {});
     const responseBody = isFlightRequest ? FLIGHT : body;
     return Promise.resolve({
       ok: isFlightRequest || status < 400,
@@ -89,10 +94,65 @@ describe("checkout", () => {
   });
 
   it("blocks submit and shows errors when the form is empty", async () => {
-    installBookingFetch(201, BOOKING);
+    const bookingRequests: RequestInit[] = [];
+    installBookingFetch(201, BOOKING, bookingRequests);
     renderCheckout();
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
     expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
+    expect(screen.getByLabelText("Nombre del pasajero")).toHaveFocus();
+    expect(bookingRequests).toHaveLength(0);
+  });
+
+  it("shows a field error after the field is blurred", async () => {
+    installBookingFetch(201, BOOKING);
+    renderCheckout();
+    await userEvent.type(screen.getByLabelText("Nombre del pasajero"), "A");
+    await userEvent.tab();
+
+    expect(await screen.findByText("Usa solo letras (mínimo 2).")).toBeInTheDocument();
+  });
+
+  it("submits normalized passenger and payment fields using card_number", async () => {
+    const bookingRequests: RequestInit[] = [];
+    installBookingFetch(201, BOOKING, bookingRequests);
+    renderCheckout();
+    await userEvent.type(screen.getByLabelText("Nombre del pasajero"), "  Ana  María ");
+    await userEvent.type(screen.getByLabelText("Correo"), " ANA@EXAMPLE.COM ");
+    await userEvent.type(
+      screen.getByLabelText("Número de tarjeta"),
+      "4111-1111-1111-1111",
+    );
+    await userEvent.type(screen.getByLabelText("Vencimiento (MM/YY)"), "1230");
+    await userEvent.type(screen.getByLabelText("CVV"), "123");
+    await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
+    await waitFor(() => expect(screen.getByTestId("booking-code")).toHaveTextContent("FB-ABC123"));
+
+    const payload = JSON.parse(String(bookingRequests[0]?.body)) as {
+      passenger: { name: string; email: string };
+      payment: { card_number: string; expiry: string; cvv: string };
+    };
+    expect(payload).toEqual({
+      flight_id: "f1",
+      seats: ["1A"],
+      passenger: { name: "Ana María", email: "ana@example.com" },
+      payment: { card_number: "4111111111111111", expiry: "12/30", cvv: "123" },
+    });
+  });
+
+  it("maps backend 422 field errors to the matching checkout input", async () => {
+    installBookingFetch(422, {
+      code: "VALIDATION_ERROR",
+      message: "Revisa los datos del pago.",
+      fields: { email: "Correo inválido enviado por la API." },
+    });
+    renderCheckout();
+    await fillValidForm();
+    await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
+
+    const email = screen.getByLabelText("Correo");
+    expect(await screen.findByText("Correo inválido enviado por la API.")).toBeInTheDocument();
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    expect(email).toHaveAttribute("aria-describedby", "email-error");
   });
 
   it("successful payment navigates to the ticket", async () => {

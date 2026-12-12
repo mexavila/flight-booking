@@ -13,16 +13,24 @@ export function getSessionId(): string {
 export interface ApiError {
   code: string;
   message: string;
+  fields?: Record<string, string>;
 }
 
 export class ApiClientError extends Error {
   code: string;
   status: number;
+  fields?: Record<string, string>;
 
-  constructor(code: string, message: string, status: number) {
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    fields?: Record<string, string>,
+  ) {
     super(message);
     this.code = code;
     this.status = status;
+    this.fields = fields;
   }
 }
 
@@ -42,7 +50,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* non-JSON error */
     }
-    throw new ApiClientError(body.code, body.message, response.status);
+    throw new ApiClientError(body.code, body.message, response.status, body.fields);
   }
   if (response.status === 204) {
     return undefined as T;
@@ -105,7 +113,7 @@ export interface ConfirmBookingPayload {
   flight_id: string;
   seats: string[];
   passenger: { name: string; email: string };
-  payment: { number: string; expiry: string; cvv: string };
+  payment: { card_number: string; expiry: string; cvv: string };
 }
 
 export const api = {

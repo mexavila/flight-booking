@@ -1,7 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Card } from "@/components/Card";
-import { CheckoutForm, type CheckoutValues } from "@/features/booking/CheckoutForm";
+import {
+  CheckoutForm,
+  type CheckoutValues,
+  type FieldErrors,
+} from "@/features/booking/CheckoutForm";
 import { bookingErrorMessage } from "@/features/booking/messages";
 import { useConfirmBooking } from "@/features/booking/useBooking";
 import { api, ApiClientError } from "@/lib/api";
@@ -31,7 +35,22 @@ export function CheckoutPage() {
     );
   }
 
-  const errorCode = confirm.error instanceof ApiClientError ? confirm.error.code : null;
+  const bookingError = confirm.error instanceof ApiClientError ? confirm.error : null;
+  const errorCode = bookingError?.code ?? null;
+  const serverErrors: FieldErrors = {};
+  if (bookingError?.status === 422) {
+    const fieldMap: Record<string, keyof CheckoutValues> = {
+      name: "name",
+      email: "email",
+      card_number: "number",
+      expiry: "expiry",
+      cvv: "cvv",
+    };
+    for (const [field, message] of Object.entries(bookingError.fields ?? {})) {
+      const checkoutField = fieldMap[field];
+      if (checkoutField) serverErrors[checkoutField] = message;
+    }
+  }
 
   const submit = (values: CheckoutValues) => {
     confirm.mutate(
@@ -39,7 +58,11 @@ export function CheckoutPage() {
         flight_id: state.flightId!,
         seats: state.seats!,
         passenger: { name: values.name, email: values.email },
-        payment: { number: values.number, expiry: values.expiry, cvv: values.cvv },
+        payment: {
+          card_number: values.number,
+          expiry: values.expiry,
+          cvv: values.cvv,
+        },
       },
       {
         onSuccess: (booking) => navigate(`/ticket/${booking.code}`, { replace: true }),
@@ -59,7 +82,9 @@ export function CheckoutPage() {
       {errorCode && (
         <Card className="border-danger">
           <p role="alert" className="text-danger">
-            {bookingErrorMessage(errorCode)}
+            {bookingError?.status === 422
+              ? bookingError.message
+              : bookingErrorMessage(errorCode)}
           </p>
           <button
             type="button"
@@ -72,7 +97,11 @@ export function CheckoutPage() {
           </button>
         </Card>
       )}
-      <CheckoutForm onSubmit={submit} pending={confirm.isPending} />
+      <CheckoutForm
+        onSubmit={submit}
+        pending={confirm.isPending}
+        serverErrors={serverErrors}
+      />
     </main>
   );
 }

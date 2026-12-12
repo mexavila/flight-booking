@@ -1,8 +1,17 @@
 import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
-import { Input } from "@/components/Input";
 import {
+  CardNumberInput,
+  CvvInput,
+  EmailInput,
+  ExpiryInput,
+  NameInput,
+} from "@/features/booking/CheckoutInputs";
+import {
+  normalizeEmail,
+  sanitizeCvv,
+  sanitizeName,
   validateCard,
   validateCvv,
   validateEmail,
@@ -19,6 +28,14 @@ export interface CheckoutValues {
 }
 
 export type FieldErrors = Partial<Record<keyof CheckoutValues, string>>;
+
+const FIELD_ORDER: (keyof CheckoutValues)[] = [
+  "name",
+  "email",
+  "number",
+  "expiry",
+  "cvv",
+];
 
 export function validate(values: CheckoutValues): FieldErrors {
   const errors: FieldErrors = {};
@@ -38,9 +55,11 @@ export function validate(values: CheckoutValues): FieldErrors {
 export function CheckoutForm({
   onSubmit,
   pending,
+  serverErrors = {},
 }: {
   onSubmit: (values: CheckoutValues) => void;
   pending: boolean;
+  serverErrors?: FieldErrors;
 }) {
   const [values, setValues] = useState<CheckoutValues>({
     name: "",
@@ -49,32 +68,82 @@ export function CheckoutForm({
     expiry: "",
     cvv: "",
   });
-  const [errors, setErrors] = useState<FieldErrors>({});
+  const [touched, setTouched] = useState<Partial<Record<keyof CheckoutValues, boolean>>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [dismissedServerErrors, setDismissedServerErrors] = useState<
+    Partial<Record<keyof CheckoutValues, boolean>>
+  >({});
 
-  const update = (field: keyof CheckoutValues, value: string) =>
+  const update = (field: keyof CheckoutValues, value: string) => {
+    if (values[field] !== value) {
+      setDismissedServerErrors((prev) => ({ ...prev, [field]: true }));
+    }
     setValues((prev) => ({ ...prev, [field]: value }));
+  };
+  const markTouched = (field: keyof CheckoutValues) =>
+    setTouched((prev) => ({ ...prev, [field]: true }));
+  const validationErrors = validate(values);
+  const errorFor = (field: keyof CheckoutValues) => {
+    if (serverErrors[field] && !dismissedServerErrors[field]) {
+      return serverErrors[field];
+    }
+    return submitted || touched[field] ? validationErrors[field] : undefined;
+  };
 
   return (
     <Card>
       <form
         className="grid grid-cols-1 gap-3 sm:grid-cols-2"
+        noValidate
         onSubmit={(event) => {
           event.preventDefault();
           const found = validate(values);
-          setErrors(found);
-          if (Object.keys(found).length === 0) onSubmit(values);
+          setSubmitted(true);
+          setDismissedServerErrors({});
+          const firstInvalid = FIELD_ORDER.find((field) => found[field]);
+          if (firstInvalid) {
+            document.getElementById(firstInvalid)?.focus();
+            return;
+          }
+          onSubmit({
+            name: sanitizeName(values.name).trim(),
+            email: normalizeEmail(values.email),
+            number: values.number.replace(/\D/g, "").slice(0, 16),
+            expiry: values.expiry,
+            cvv: sanitizeCvv(values.cvv),
+          });
         }}
       >
-        <Input id="name" label="Nombre del pasajero" value={values.name} onChange={(e) => update("name", e.target.value)} aria-invalid={Boolean(errors.name)} />
-        {errors.name && <p role="alert" className="text-sm text-danger">{errors.name}</p>}
-        <Input id="email" label="Correo" type="email" value={values.email} onChange={(e) => update("email", e.target.value)} aria-invalid={Boolean(errors.email)} />
-        {errors.email && <p role="alert" className="text-sm text-danger">{errors.email}</p>}
-        <Input id="number" label="Número de tarjeta" inputMode="numeric" value={values.number} onChange={(e) => update("number", e.target.value)} aria-invalid={Boolean(errors.number)} />
-        {errors.number && <p role="alert" className="text-sm text-danger">{errors.number}</p>}
-        <Input id="expiry" label="Vencimiento (MM/YY)" value={values.expiry} onChange={(e) => update("expiry", e.target.value)} aria-invalid={Boolean(errors.expiry)} />
-        {errors.expiry && <p role="alert" className="text-sm text-danger">{errors.expiry}</p>}
-        <Input id="cvv" label="CVV" inputMode="numeric" value={values.cvv} onChange={(e) => update("cvv", e.target.value)} aria-invalid={Boolean(errors.cvv)} />
-        {errors.cvv && <p role="alert" className="text-sm text-danger">{errors.cvv}</p>}
+        <NameInput
+          value={values.name}
+          onChange={(value) => update("name", value)}
+          onBlur={() => markTouched("name")}
+          error={errorFor("name")}
+        />
+        <EmailInput
+          value={values.email}
+          onChange={(value) => update("email", value)}
+          onBlur={() => markTouched("email")}
+          error={errorFor("email")}
+        />
+        <CardNumberInput
+          value={values.number}
+          onChange={(value) => update("number", value)}
+          onBlur={() => markTouched("number")}
+          error={errorFor("number")}
+        />
+        <ExpiryInput
+          value={values.expiry}
+          onChange={(value) => update("expiry", value)}
+          onBlur={() => markTouched("expiry")}
+          error={errorFor("expiry")}
+        />
+        <CvvInput
+          value={values.cvv}
+          onChange={(value) => update("cvv", value)}
+          onBlur={() => markTouched("cvv")}
+          error={errorFor("cvv")}
+        />
         <div className="sm:col-span-2">
           <Button type="submit" disabled={pending}>
             {pending ? "Procesando…" : "Confirmar y pagar"}
