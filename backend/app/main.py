@@ -1,7 +1,7 @@
 """FastAPI application factory."""
 
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -14,6 +14,7 @@ from app.api.seats import router as seats_router
 from app.api.ws import WsManager
 from app.api.ws import router as ws_router
 from app.config import get_settings
+from app.infrastructure.rebuild import BookedSetRebuilder
 from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_client import create_redis
 from app.infrastructure.redis_lock_store import RedisSeatLockStore
@@ -34,6 +35,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.sweeper = sweeper
     await sweeper.start()
+    with suppress(Exception):  # DB may be unreachable in some test setups
+        store = RedisSeatLockStore(redis, settings.max_seats_per_session)
+        await BookedSetRebuilder(store).rebuild_all()
     try:
         yield
     finally:

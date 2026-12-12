@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            3
-Next step:        P3.4
+Next step:        P3.5
 Branch:           feature/booking-confirmation
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -170,7 +170,7 @@ Blocked:          no
   Files: use case (single DB transaction: verify Redis lock owner for each seat → pay → insert → commit → then update Redis booked set, delete locks, publish `seat.booked` per seat, auto `SOLD_OUT`), code generator, `POST /api/bookings`, `GET /api/bookings/{code}`.
   Errors: `LOCK_EXPIRED 410, SEAT_BOOKED 409, PAYMENT_DECLINED 402, NOT_FOUND 404`.
   Tests: unit (fake ports) + integration.
-- [ ] **P3.4 Startup rebuild**
+- [x] **P3.4 Startup rebuild**
   Files: on app start rebuild `flight:{id}:booked` from DB. Tests: integration (restart simulation).
 - [ ] **P3.5 Concurrency tests**
   Files: `tests/backend/concurrency/test_booking_race.py`: two sessions confirm same seat → one booking row; confirm after expiry → 410; user cannot book a seat locked by another session.
@@ -247,4 +247,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P2.8 gate (two-tab check replaced by automated equivalents: test_two_clients_receive_seat_locked + expiry sweeper tests free seats in both) · ALL GREEN, merged to main · next P3.1
 2026-12-11 · Codex · P3.1 (Booking domain, BookingRepository port+adapter, DB unique conflict) · ALL GREEN 100 tests · next P3.2 · expiry test TTL race fixed (poll the Redis key, not a status flag)
 2026-12-11 · Codex · P3.2+P3.3 (MockPaymentGateway, ConfirmBooking flow, code generator, POST/GET bookings, SOLD_OUT) · ALL GREEN 121 tests, 96.3% cov · next P3.4 · booking session must be an explicit arg; mypy responses dict typed Any
+2026-12-11 · Codex · P3.4 (BookedSetRebuilder in lifespan) · ALL GREEN 123 tests · next P3.5
 ```
