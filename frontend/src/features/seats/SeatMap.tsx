@@ -51,6 +51,9 @@ export function SeatMap({ flight, onSeatClick }: SeatMapProps) {
       }
       return;
     }
+    if (event.type === "flight.updated" && event.payload.status === "CANCELLED") {
+      void queryClient.invalidateQueries({ queryKey: ["flight", flight.id] });
+    }
     if (event.seq > seqRef.current + 1) {
       void queryClient.invalidateQueries({ queryKey: key });
       return;

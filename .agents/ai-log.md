@@ -67,3 +67,9 @@ Format:
 - Output used: Added a two-client regression for departure lock cleanup, realtime status/resync events and the `FLIGHT_DEPARTED` confirmation response; documented the manual demo, time authority, compare-and-set and scheduler scaling.
 - Problem found & my fix: The initial regression consumed the seat-map snapshot twice and waited indefinitely; stored and inspected the single initial snapshot, then reran the focused test successfully.
 - Time saved (est.): 30 min
+
+## 2026-12-12 — feature/cancelled-flight-ui — Cancelled seat-map lockout
+- Tool/model: Copilot SDK in VS Code (model/version not exposed in this session)
+- Prompt (key): "Arreglar este caso, estoy eligiendo un asiento en un vuelo, en la administracion cancelo el vuelo. Debe salir un mensaje al usuario de que el vuelo fue cancelado y un boton de volver a ver vuelos que lo lleva al home y no dejarle hacer nada mas. Ahora me deja seguir normal."
+- Output used: Added a live cancellation regression and a terminal cancelled-flight view with a return-to-search action; documented the admin-to-seat-map test.
+- Problem found & my fix: The seat-map WebSocket ignored `flight.updated`, while the page only had a terminal state for `DEPARTED`; invalidate the flight detail on cancellation and hide all booking controls.
