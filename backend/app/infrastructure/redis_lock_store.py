@@ -13,6 +13,7 @@ from typing import Any, cast
 from redis.asyncio import Redis
 
 from app.domain.lock_store import (
+    LockExpired,
     LockInfo,
     MaxSeatsReached,
     NotOwner,
@@ -159,3 +160,9 @@ class RedisSeatLockStore:
     async def clear_lock_index(self, flight_id: str, seat: str) -> None:
         """Remove a seat from the index after its TTL key already vanished."""
         await self._redis.zrem(locks_key(flight_id), seat)
+
+    async def assert_owned(self, flight_id: str, seats: list[str], session_id: str) -> None:
+        for seat in seats:
+            owner = await self._redis.get(seat_key(flight_id, seat))
+            if owner != session_id:
+                raise LockExpired("El bloqueo del asiento expiró")

@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            2
-Next step:        P2.6
+Next step:        P2.7
 Branch:           feature/seat-map-locking
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -148,7 +148,7 @@ Blocked:          no
 - [x] **P2.5 Seat WebSocket**
   Files: `WS /ws/flights/{id}`: on connect send `snapshot`, then deltas with `seq`; never leak other sessions' ids.
   Tests: two WS clients; client B receives `seat.locked` when A locks.
-- [ ] **P2.6 Concurrency suite (mandatory)**
+- [x] **P2.6 Concurrency suite (mandatory)**
   Files: `tests/backend/concurrency/test_seat_lock_race.py` with the 6 tests listed in `skills/realtime-seat-locking`.
   Verify: run 3× in a row, all green (no flakiness).
 - [ ] **P2.7 Frontend seat map**
@@ -242,4 +242,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P2.3 (LockSeat toggle, ReleaseSeat, POST/DELETE lock endpoints, all error codes, seat.locked/released events) · ALL GREEN, 76 api tests, 96% cov · next P2.4 · mypy strict: responses dict typed dict[int|str, dict[str, object]]
 2026-12-11 · Codex · P2.4 (LockSweeper in lifespan, injectable clock, expired-lock release events) · ALL GREEN, 81 api tests, 96% cov, sweeper 3x stable · next P2.5
 2026-12-11 · Codex · P2.5 (WS /ws/flights/{id} snapshot on connect + deltas, no session leak, 2-client test) · ALL GREEN, 84 api tests, 95.7% cov, ws 3x stable · next P2.6
+2026-12-11 · Codex · P2.6 (6 required race tests: 50-lock fanout, non-owner, expiry+event, lock-expired, seq order, DB unique) · ALL GREEN 96 tests, 95.8% cov · concurrency 3x stable (9 passed each) · next P2.7 · added assert_owned to the port contract
 ```

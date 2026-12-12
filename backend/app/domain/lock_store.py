@@ -32,6 +32,10 @@ class MaxSeatsReached(LockError):
     code = "MAX_SEATS"
 
 
+class LockExpired(LockError):
+    code = "LOCK_EXPIRED"
+
+
 @dataclass(frozen=True)
 class LockInfo:
     seat: str
@@ -65,3 +69,7 @@ class SeatLockStore(Protocol):
     async def expired_locks(self, flight_id: str, now_ms: int) -> list[str]: ...
 
     async def clear_lock_index(self, flight_id: str, seat: str) -> None: ...
+
+    async def assert_owned(self, flight_id: str, seats: list[str], session_id: str) -> None:
+        """Raise LockExpired when any seat is no longer locked by this session."""
+        ...

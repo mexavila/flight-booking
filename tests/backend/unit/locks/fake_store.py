@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from app.domain.lock_store import (
+    LockExpired,
     LockInfo,
     MaxSeatsReached,
     NotOwner,
@@ -81,3 +84,10 @@ class FakeSeatLockStore:
 
     async def clear_lock_index(self, flight_id: str, seat: str) -> None:
         self._locks.pop((flight_id, seat), None)
+
+    async def assert_owned(self, flight_id: str, seats: list[str], session_id: str) -> None:
+        current = int(datetime.now(UTC).timestamp() * 1000)
+        for seat in seats:
+            entry = self._locks.get((flight_id, seat))
+            if entry is None or entry[0] != session_id or entry[1] <= current:
+                raise LockExpired("El bloqueo del asiento expiró")

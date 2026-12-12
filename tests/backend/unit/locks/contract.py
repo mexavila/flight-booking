@@ -6,14 +6,18 @@ adapters are interchangeable (Liskov). Each implementation is plugged in via a f
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
 from app.domain.lock_store import (
+    LockExpired,
     MaxSeatsReached,
     NotOwner,
     SeatAlreadyBooked,
     SeatAlreadyLocked,
 )
+from app.infrastructure.sweeper import epoch_ms
 
 FLIGHT = "f1"
 TTL = 5000
@@ -83,3 +87,18 @@ class LockStoreContract:
         await store.rebuild_booked(FLIGHT, ["2A"])
         assert await store.is_booked(FLIGHT, "2A") is True
         assert await store.is_booked(FLIGHT, "1A") is False
+
+    async def test_assert_owned_passes_for_owner(self, store) -> None:
+        await store.lock(FLIGHT, "1A", "sess-a", TTL, now_ms=epoch_ms())
+        await store.assert_owned(FLIGHT, ["1A"], "sess-a")
+
+    async def test_assert_owned_raises_for_other_session(self, store) -> None:
+        await store.lock(FLIGHT, "1A", "sess-a", TTL, now_ms=epoch_ms())
+        with pytest.raises(LockExpired):
+            await store.assert_owned(FLIGHT, ["1A"], "sess-b")
+
+    async def test_expired_lock_cannot_be_asserted(self, store) -> None:
+        await store.lock(FLIGHT, "1A", "sess-a", ttl_ms=1, now_ms=epoch_ms())
+        await asyncio.sleep(0.05)
+        with pytest.raises(LockExpired):
+            await store.assert_owned(FLIGHT, ["1A"], "sess-a")
