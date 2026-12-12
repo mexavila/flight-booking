@@ -25,7 +25,9 @@ class SeatLockStore(Protocol):
 class EventPublisher(Protocol):
     """Fan-out of realtime events (implemented in P1.3)."""
 
-    async def publish(self, channel: str, event: dict[str, object]) -> None: ...
+    async def publish(
+        self, flight_id: str, event_type: str, payload: dict[str, object]
+    ) -> dict[str, object]: ...
 
 
 class Clock(Protocol):

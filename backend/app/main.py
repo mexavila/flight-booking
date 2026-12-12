@@ -8,12 +8,22 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.errors import register_exception_handlers
 from app.api.flights import router as flights_router
+from app.api.ws import WsManager
+from app.api.ws import router as ws_router
 from app.config import get_settings
+from app.infrastructure.redis_client import create_redis
 
 
 @asynccontextmanager
-async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    yield
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    redis = create_redis()
+    app.state.redis = redis
+    app.state.ws_manager = WsManager(redis)
+    try:
+        yield
+    finally:
+        await app.state.ws_manager.aclose()
+        await redis.aclose()
 
 
 def create_app() -> FastAPI:
@@ -28,6 +38,7 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(app)
     app.include_router(flights_router)
+    app.include_router(ws_router)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

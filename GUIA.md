@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            1
-Next step:        P1.3
+Next step:        P1.4
 Branch:           feature/flights-search
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -115,7 +115,7 @@ Blocked:          no
   `GET /api/flights?origin&destination&date` (origin/destination IATA uppercase, date `YYYY-MM-DD`, all optional but validated), `GET /api/flights/{id}`;
   error handler (`api/errors.py`); `app/export_contracts.py` + first `make types`.
   Tests: unit (use case w/ fake repo), integration (filters, 404, 422).
-- [ ] **P1.3 Realtime backbone**
+- [x] **P1.3 Realtime backbone**
   Files: port `EventPublisher`; `infrastructure/redis_broker.py` (publish to `flight:{id}` and `flights`, per-flight `seq` via INCR);
   `api/ws.py` `ConnectionManager` (subscribe Redis → fan-out to local sockets), `WS /ws/flights`, ping/pong, idle close 60s.
   Tests: integration with fakeredis + Starlette WS test client (receives published event; ping → pong).
@@ -234,4 +234,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P0.4-P0.5 (Docker infra, baseline gate, merge) · ALL GREEN · next P1.1 · live `docker compose up` health deferred to P1.1 (needs alembic+seed); config valid + api image builds
 2026-12-11 · Codex · P1.1 (domain flights, ORM models, alembic initial migration, seed) · api+lint GREEN, migration applied to live Postgres (12 flights) · next P1.2 · StrEnum bookable lives on status, tests corrected
 2026-12-11 · Codex · P1.2 (ports, SqlFlightRepository, SearchFlights/GetFlight, flights router, error handler, export_contracts + make types) · ALL GREEN, 20 tests, 91% cov · next P1.3
+2026-12-11 · Codex · P1.3 (RedisEventBroker, ChannelHub fan-out, WS /ws/flights, ping/pong) · ALL GREEN, 22 tests, 90% cov, ws tests 3x stable · next P1.4 · fixed cross-loop WS test hang via injectable pubsub factory + post-lifespan state injection
 ```
