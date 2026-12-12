@@ -5,6 +5,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-flight}
       POSTGRES_USER: ${POSTGRES_USER:-flight}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-flight}
+    command: ["postgres", "-c", "max_connections=400"]
     ports:
       - "5432:5432"
     volumes:
@@ -34,8 +35,11 @@ services:
       CORS_ORIGINS: http://localhost:5173
       LOCK_TTL_SECONDS: ${LOCK_TTL_SECONDS:-420}
       MAX_SEATS_PER_SESSION: ${MAX_SEATS_PER_SESSION:-4}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      API_WORKERS: ${API_WORKERS:-8}
     command: >
-      sh -c "alembic upgrade head && python -m app.infrastructure.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+      sh -c "alembic upgrade head && python -m app.infrastructure.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers $${API_WORKERS:-4}"
     ports:
       - "8000:8000"
     depends_on:

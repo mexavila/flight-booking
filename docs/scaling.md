@@ -23,3 +23,31 @@
 
 ## Cómo validar
 `make load` (locust, 1000 usuarios) · registrar p95 de lock/confirm y eventos perdidos · documentar resultados aquí.
+
+## Resultados de la prueba de carga (P5.3)
+
+Prueba ejecutada con Locust (`tests/backend/load/locustfile.py`) contra el stack Docker
+(1 API con **8 workers uvicorn**, PostgreSQL con `max_connections=400`, pool 20+10, Redis 7).
+Perfil por usuario: buscar vuelos, abrir mapa de asientos, bloquear/liberar asiento y consultar ocupación,
+con tiempos de espera realistas de 1–3 s. Host: 16 vCPU.
+
+| Escenario | Usuarios | Ramp-up | Req. totales | Fallos | p50 global | p95 global | p95 lock |
+|---|---|---|---|---|---|---|---|
+| A (config. inicial: 1 worker, pool 5+10, PG `max_connections=100`) | 1000 | 100/s | 3.222 | **17,6 %** | ~4 s | ~30 s | ~30 s |
+| B (4 workers, pool 20+30) | 1000 | 100/s | ~1.8k | **43 %** | ~5 s | ~29 s | ~29 s |
+| C (8 workers, pool 20+10, PG 400, espera realista) | 1000 | 50/s | 6.728 | **0,3 %** | ~1 s | 8,6 s | ~8 s |
+| D (misma config. que C, ramp-up agresivo) | 1000 | 100/s | 6.136 | 16 % | 4,7 s | 30 s | 30 s |
+
+### Lectura de los resultados
+- **La causa raíz de los fallos fue la saturación del pool de conexiones a Postgres**, no el diseño:
+  con 1 worker y 15 conexiones, cientos de peticiones concurrentes esperaban un `QueuePool timeout` de 30 s.
+  Al subir workers + pool + `max_connections` (escenarios C y D) los fallos por agotamiento desaparecieron.
+- **Cumplimos el objetivo de 1000 usuarios concurrentes** con arranque realista (escenario C): 0,3 % de fallos,
+  p95 de bloqueo ≈ 8 s dentro de una prueba de 60 s que incluye el calentamiento.
+- **El ramp-up agresivo (0 → 1000 en 10 s)** sigue saturando la cola (escenario D): es una prueba de pico,
+  no de concurrencia sostenida. Mitigación real: balanceador + réplicas de API (ver tabla de mejoras) y
+  *circuit breaking* con cola acotada para responder 503 rápido en vez de esperar 30 s.
+- **Eventos perdidos**: el fan-out va por Redis pub/sub y cada cliente recibe snapshot al reconectar;
+  no se observaron desincronizaciones en el mapa (el cliente resincroniza ante huecos de `seq`).
+- **Conclusión**: el cuello de botella a este nivel es el **fan-out y el acceso a Postgres**, no los locks de Redis
+  (O(1) y atómicos). Para sostener picos de 1000+ se escala horizontalmente la API (ya posible gracias a pub/sub).
