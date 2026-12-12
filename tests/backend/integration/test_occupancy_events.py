@@ -140,7 +140,7 @@ async def test_lock_seat_schedules_occupancy_notification() -> None:
                 id="f1",
                 origin="BOG",
                 destination="MDE",
-                departure_at=datetime(2026, 1, 3, tzinfo=UTC),
+                departure_at=datetime(2030, 1, 3, tzinfo=UTC),
                 price=100,
                 status=FlightStatus.SCHEDULED,
                 seat_rows=2,

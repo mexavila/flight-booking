@@ -16,10 +16,12 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from app.application.admin.selector import SeatSelector, SeatSelectorResolver, SeatStatus
+from app.application.mark_flight_departed import MarkFlightDeparted
 from app.domain.booking_code import random_code
 from app.domain.booking_repository import BookingConflict, BookingRepository
 from app.domain.bookings import Passenger
 from app.domain.errors import NotFound
+from app.domain.flight_bookability import EnsureFlightBookable
 from app.domain.flights import Flight
 from app.domain.lock_store import (
     LockError,
@@ -27,8 +29,9 @@ from app.domain.lock_store import (
     SeatAlreadyLocked,
     SeatLockStore,
 )
-from app.domain.ports import FlightRepository
+from app.domain.ports import Clock, FlightRepository
 from app.domain.seats import is_valid_seat
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.redis_broker import RedisEventBroker
 
 ADMIN_PASSENGER = Passenger(name="Reserva de prueba (admin)", email="admin@example.com")
@@ -63,8 +66,8 @@ class AdminResult:
         return body
 
 
-def _now_ms() -> int:
-    return int(datetime.now(UTC).timestamp() * 1000)
+def _now_ms(clock: Clock) -> int:
+    return int(clock.now().timestamp() * 1000)
 
 
 class _AdminSeatOperation:
@@ -76,11 +79,16 @@ class _AdminSeatOperation:
         locks: SeatLockStore,
         broker: RedisEventBroker,
         resolver: SeatSelectorResolver | None = None,
+        clock: Clock | None = None,
     ) -> None:
         self._flights = flights
         self._locks = locks
         self._broker = broker
         self._resolver = resolver or SeatSelectorResolver()
+        self._clock = clock or SystemClock()
+        self._bookability = EnsureFlightBookable(
+            self._clock, MarkFlightDeparted(flights, broker)
+        )
 
     async def _require_flight(self, flight_id: str) -> Flight:
         flight = await self._flights.get(flight_id)
@@ -88,10 +96,15 @@ class _AdminSeatOperation:
             raise NotFound("Vuelo no encontrado")
         return flight
 
+    async def _require_bookable(self, flight_id: str) -> Flight:
+        return await self._bookability.execute(
+            await self._require_flight(flight_id), allow_inactive_status=True
+        )
+
     async def _classify(
         self, flight: Flight, selector: SeatSelector, booked: set[str]
     ) -> tuple[SeatStatus, Flight]:
-        now = _now_ms()
+        now = _now_ms(self._clock)
         locked = {info.seat for info in await self._locks.active_locks(flight.id, now)}
         seat_order = [
             f"{row}{col}"
@@ -122,14 +135,15 @@ class AdminBookSeats(_AdminSeatOperation):
         locks: SeatLockStore,
         broker: RedisEventBroker,
         resolver: SeatSelectorResolver | None = None,
+        clock: Clock | None = None,
     ) -> None:
-        super().__init__(flights, locks, broker, resolver)
+        super().__init__(flights, locks, broker, resolver, clock)
         self._bookings = bookings
 
     async def execute(
         self, flight_id: str, selector: SeatSelector, force: bool = False
     ) -> AdminResult:
-        flight = await self._require_flight(flight_id)
+        flight = await self._require_bookable(flight_id)
         booked = set(await self._bookings.booked_seats(flight_id))
         status, _ = await self._classify(flight, selector, booked)
         result = AdminResult(
@@ -185,7 +199,7 @@ class AdminBookSeats(_AdminSeatOperation):
                 seats=seats,
                 passenger=ADMIN_PASSENGER,
                 total=0,
-                created_at=datetime.now(UTC),
+                created_at=self._clock.now(),
                 source=ADMIN_SOURCE,
             )
             return code
@@ -222,15 +236,16 @@ class AdminLockSeats(_AdminSeatOperation):
         broker: RedisEventBroker,
         max_ttl_seconds: int = 3600,
         resolver: SeatSelectorResolver | None = None,
+        clock: Clock | None = None,
     ) -> None:
-        super().__init__(flights, locks, broker, resolver)
+        super().__init__(flights, locks, broker, resolver, clock)
         self._bookings = bookings
         self._max_ttl = max_ttl_seconds
 
     async def execute(
         self, flight_id: str, selector: SeatSelector, ttl_seconds: int, force: bool = False
     ) -> AdminResult:
-        flight = await self._require_flight(flight_id)
+        flight = await self._require_bookable(flight_id)
         booked = set(await self._bookings.booked_seats(flight_id))
         status, _ = await self._classify(flight, selector, booked)
         result = AdminResult(
@@ -238,7 +253,7 @@ class AdminLockSeats(_AdminSeatOperation):
         )
         result.skipped.extend(SkippedSeat(s, r) for s, r in status.skipped())
         ttl_ms = self._ttl_ms(ttl_seconds)
-        now = _now_ms()
+        now = _now_ms(self._clock)
 
         if force:
             for seat in status.locked_by_other:
@@ -288,7 +303,7 @@ class AdminReleaseSeats(_AdminSeatOperation):
 
     async def execute(self, flight_id: str, selector: SeatSelector) -> list[str]:
         flight = await self._require_flight(flight_id)
-        now = _now_ms()
+        now = _now_ms(self._clock)
         active = await self._locks.active_locks(flight.id, now)
         if selector.all or selector.seats is None and not selector.count:
             targets = [info.seat for info in active]

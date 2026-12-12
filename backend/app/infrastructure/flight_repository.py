@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.flights import Flight, FlightStatus
@@ -42,6 +42,27 @@ class SqlFlightRepository:
         row.status = status.value
         await self._session.commit()
         return row.to_domain()
+
+    async def mark_departed_if_active(self, flight_id: str) -> Flight | None:
+        stmt = (
+            update(FlightModel)
+            .where(
+                FlightModel.id == flight_id,
+                FlightModel.status.in_(
+                    [
+                        FlightStatus.SCHEDULED.value,
+                        FlightStatus.DELAYED.value,
+                        FlightStatus.SOLD_OUT.value,
+                    ]
+                ),
+            )
+            .values(status=FlightStatus.DEPARTED.value)
+            .returning(FlightModel)
+        )
+        result = await self._session.execute(stmt)
+        row = result.scalar_one_or_none()
+        await self._session.commit()
+        return row.to_domain() if row is not None else None
 
     async def set_status_and_delay(
         self, flight_id: str, status: FlightStatus, delay_minutes: int

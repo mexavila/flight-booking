@@ -11,25 +11,26 @@ Single flow, ordered so the DB is the last line of defense:
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from uuid import uuid4
 
+from app.application.mark_flight_departed import MarkFlightDeparted
 from app.domain.booking_code import random_code
 from app.domain.booking_repository import BookingConflict, BookingRepository
 from app.domain.bookings import Booking, Passenger
 from app.domain.errors import NotFound
+from app.domain.flight_bookability import EnsureFlightBookable
 from app.domain.flights import FlightStatus
 from app.domain.lock_store import LockExpired, SeatLockStore
 from app.domain.payments import CardDetails, PaymentDeclined, PaymentGateway
-from app.domain.ports import FlightRepository
+from app.domain.ports import Clock, FlightRepository
 from app.domain.seat_errors import (
-    FlightNotBookableError,
     InvalidSeatError,
     LockExpiredError,
     PaymentDeclinedError,
     SeatBookedError,
 )
 from app.domain.seats import is_valid_seat
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.redis_broker import RedisEventBroker
 
 MAX_CODE_ATTEMPTS = 5
@@ -43,12 +44,17 @@ class ConfirmBooking:
         locks: SeatLockStore,
         payments: PaymentGateway,
         broker: RedisEventBroker,
+        clock: Clock | None = None,
     ) -> None:
         self._flights = flights
         self._bookings = bookings
         self._locks = locks
         self._payments = payments
         self._broker = broker
+        self._clock = clock or SystemClock()
+        self._bookability = EnsureFlightBookable(
+            self._clock, MarkFlightDeparted(flights, broker)
+        )
 
     async def execute(
         self,
@@ -62,8 +68,7 @@ class ConfirmBooking:
         flight = await self._flights.get(flight_id)
         if flight is None:
             raise NotFound("Vuelo no encontrado")
-        if not flight.status.bookable:
-            raise FlightNotBookableError("El vuelo no admite reservas")
+        flight = await self._bookability.execute(flight)
         if not seats or any(
             not is_valid_seat(flight.seat_rows, flight.seat_cols, s) for s in seats
         ):
@@ -102,7 +107,7 @@ class ConfirmBooking:
                     seats=seats,
                     passenger=passenger,
                     total=total,
-                    created_at=datetime.now(UTC),
+                    created_at=self._clock.now(),
                 )
             except BookingConflict:
                 raise SeatBookedError("El asiento ya está reservado") from None

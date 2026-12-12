@@ -17,6 +17,7 @@ from app.application.admin.use_cases import (
 from app.domain.booking_repository import BookingConflict
 from app.domain.bookings import Booking, Passenger
 from app.domain.flights import Flight, FlightStatus
+from app.domain.seat_errors import FlightDepartedError
 from tests.backend.unit.locks.fake_store import FakeSeatLockStore
 
 FLIGHT = "f1"
@@ -27,7 +28,7 @@ def _flight(rows: int = 2, cols: str = "ABCD", status: FlightStatus = FlightStat
         id=FLIGHT,
         origin="BOG",
         destination="MDE",
-        departure_at=datetime(2026, 1, 3, 6, 0, tzinfo=UTC),
+        departure_at=datetime(2030, 1, 3, 6, 0, tzinfo=UTC),
         price=100,
         status=status,
         seat_rows=rows,
@@ -48,6 +49,16 @@ class Repo:
 
     async def update_status(self, _id: str, status: FlightStatus) -> Flight | None:
         self.status_updates.append(status)
+        return self.flight
+
+    async def mark_departed_if_active(self, _id: str) -> Flight | None:
+        if self.flight.status not in (
+            FlightStatus.SCHEDULED,
+            FlightStatus.DELAYED,
+            FlightStatus.SOLD_OUT,
+        ):
+            return None
+        self.flight = self.flight.with_status(FlightStatus.DEPARTED)
         return self.flight
 
     async def set_status_and_delay(
@@ -117,9 +128,11 @@ class Broker:
         self.global_events.append((etype, payload))
 
 
-def _book(bookings: Bookings, broker: Broker, repo: Repo | None = None) -> AdminBookSeats:
+def _book(
+    bookings: Bookings, broker: Broker, repo: Repo | None = None, clock=None
+) -> AdminBookSeats:
     return AdminBookSeats(
-        (repo or Repo()), bookings, FakeSeatLockStore(), broker  # type: ignore[arg-type]
+        (repo or Repo()), bookings, FakeSeatLockStore(), broker, clock=clock  # type: ignore[arg-type]
     )
 
 
@@ -133,6 +146,31 @@ async def test_book_selected_seats_creates_one_booking() -> None:
     assert bookings.created[0].total == 0
     assert bookings.created[0].passenger.name == "Reserva de prueba (admin)"
     assert [e[1] for e in broker.events] == ["seat.booked", "seat.booked"]
+
+
+async def test_admin_book_after_departure_is_rejected(fake_clock) -> None:
+    fake_clock.set(datetime(2030, 1, 3, 6, 0, tzinfo=UTC))
+    bookings = Bookings()
+
+    with pytest.raises(FlightDepartedError):
+        await _book(bookings, Broker(), clock=fake_clock).execute(
+            FLIGHT, SeatSelector(seats=["1A"])
+        )
+
+    assert bookings.created == []
+
+
+async def test_admin_lock_after_departure_is_rejected(fake_clock) -> None:
+    fake_clock.set(datetime(2030, 1, 3, 6, 0, tzinfo=UTC))
+    store = FakeSeatLockStore()
+    use_case = AdminLockSeats(
+        Repo(), Bookings(), store, Broker(), clock=fake_clock  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(FlightDepartedError):
+        await use_case.execute(FLIGHT, SeatSelector(seats=["1A"]), ttl_seconds=60)
+
+    assert await store.active_locks(FLIGHT, int(fake_clock.now().timestamp() * 1000)) == []
 
 
 async def test_book_skips_already_booked_seats() -> None:

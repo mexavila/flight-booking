@@ -30,6 +30,11 @@ class FlightNotBookableError(DomainError):
     status_code = 409
 
 
+class FlightDepartedError(DomainError):
+    code = "FLIGHT_DEPARTED"
+    status_code = 409
+
+
 class InvalidSeatError(DomainError):
     code = "SEAT_INVALID"
     status_code = 422

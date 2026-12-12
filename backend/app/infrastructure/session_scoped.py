@@ -35,6 +35,10 @@ class SessionScopedFlights:
         async with self._factory() as session:
             return await SqlFlightRepository(session).update_status(flight_id, status)
 
+    async def mark_departed_if_active(self, flight_id: str) -> Flight | None:
+        async with self._factory() as session:
+            return await SqlFlightRepository(session).mark_departed_if_active(flight_id)
+
     async def set_status_and_delay(
         self, flight_id: str, status: FlightStatus, delay_minutes: int
     ) -> Flight | None:

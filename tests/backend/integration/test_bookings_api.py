@@ -1,8 +1,11 @@
 """Integration: POST /api/bookings happy path and every error; GET ticket by code."""
 
+from datetime import UTC, datetime, timedelta
+
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.infrastructure.models import FlightModel
 from app.infrastructure.seed import seed_flights
 
 A = {"X-Session-Id": "sess-a"}
@@ -70,6 +73,23 @@ async def test_booking_other_sessions_lock_is_410(
     await api_client.post(f"/api/flights/{flight['id']}/seats/3C/lock", headers=A)
     response = await api_client.post("/api/bookings", json=_body(flight["id"], ["3C"]), headers=B)
     assert response.status_code == 410
+
+
+async def test_booking_with_valid_lock_after_departure_is_409(
+    api_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    flight = await _flight(api_client, db_session)
+    lock = await api_client.post(f"/api/flights/{flight['id']}/seats/1A/lock", headers=A)
+    assert lock.status_code == 200
+    model = await db_session.get(FlightModel, flight["id"])
+    assert model is not None
+    model.departure_at = datetime.now(UTC) - timedelta(seconds=1)
+    await db_session.commit()
+
+    response = await api_client.post("/api/bookings", json=_body(flight["id"], ["1A"]), headers=A)
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "FLIGHT_DEPARTED"
 
 
 async def test_booking_invalid_payload_is_422(api_client: AsyncClient, db_session: AsyncSession) -> None:

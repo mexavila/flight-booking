@@ -10,8 +10,10 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Protocol
 
+from app.application.mark_flight_departed import MarkFlightDeparted
 from app.config import get_settings
 from app.domain.errors import NotFound
+from app.domain.flight_bookability import EnsureFlightBookable
 from app.domain.flights import Flight
 from app.domain.lock_store import (
     MaxSeatsReached,
@@ -20,9 +22,8 @@ from app.domain.lock_store import (
     SeatAlreadyLocked,
     SeatLockStore,
 )
-from app.domain.ports import FlightRepository
+from app.domain.ports import Clock, FlightRepository
 from app.domain.seat_errors import (
-    FlightNotBookableError,
     InvalidSeatError,
     MaxSeatsError,
     NotOwnerError,
@@ -30,6 +31,7 @@ from app.domain.seat_errors import (
     SeatLockedError,
 )
 from app.domain.seats import is_valid_seat
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.redis_broker import RedisEventBroker
 
 
@@ -48,6 +50,7 @@ class LockSeat:
         ttl_seconds: int | None = None,
         max_seats: int | None = None,
         occupancy: OccupancyNotifier | None = None,
+        clock: Clock | None = None,
     ) -> None:
         self._flights = flights
         self._locks = locks
@@ -55,12 +58,16 @@ class LockSeat:
         self._ttl = ttl_seconds if ttl_seconds is not None else get_settings().lock_ttl_seconds
         self._max = max_seats if max_seats is not None else get_settings().max_seats_per_session
         self._occupancy = occupancy
+        self._clock = clock or SystemClock()
+        self._bookability = EnsureFlightBookable(
+            self._clock, MarkFlightDeparted(flights, broker)
+        )
 
     async def execute(self, flight_id: str, seat: str, session_id: str) -> int:
         flight = await self._require_bookable(flight_id)
         if not is_valid_seat(flight.seat_rows, flight.seat_cols, seat):
             raise InvalidSeatError("Asiento inválido")
-        now_ms = int(datetime.now(UTC).timestamp() * 1000)
+        now_ms = int(self._clock.now().timestamp() * 1000)
         already_mine = seat in await self._locks.locked_seats_by_session(
             flight_id, session_id, now_ms
         )
@@ -85,9 +92,7 @@ class LockSeat:
         flight = await self._flights.get(flight_id)
         if flight is None:
             raise NotFound("Vuelo no encontrado")
-        if not flight.status.bookable:
-            raise FlightNotBookableError("El vuelo no admite reservas")
-        return flight
+        return await self._bookability.execute(flight)
 
     async def _try_lock(self, flight: Flight, seat: str, session_id: str, now_ms: int) -> int:
         try:
