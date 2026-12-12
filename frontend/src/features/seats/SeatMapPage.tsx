@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
 import { Card } from "@/components/Card";
+import { Button } from "@/components/Button";
 import { Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toast";
 import { Legend } from "@/features/seats/Legend";
@@ -37,6 +38,18 @@ export function SeatMapPage() {
 
   const flight = flightQuery.data;
   const mine = seatQuery.data.seats.filter((s) => s.mine);
+
+  if (flight.status === "CANCELLED") {
+    return (
+      <main className="mx-auto max-w-6xl p-4 md:p-8">
+        <Card className="flex flex-col items-start gap-4">
+          <h1 className="text-xl font-semibold text-danger">Vuelo cancelado</h1>
+          <p role="alert">Este vuelo fue cancelado. No puedes continuar con la reserva.</p>
+          <Button onClick={() => navigate("/")}>Volver a ver vuelos</Button>
+        </Card>
+      </main>
+    );
+  }
 
   return (
     <main className="mx-auto flex max-w-6xl flex-col gap-6 p-4 md:p-8">

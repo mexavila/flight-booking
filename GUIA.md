@@ -31,8 +31,8 @@ line in §13 and ask the user.
 ```
 Phase:            8 (complete)
 Next step:        Await next user request
-Branch:           main
-Last full green:  2026-12-12 (lint, api 303 tests @ 94.10% cov, web 69 tests, build)
+Branch:           feature/cancelled-flight-ui
+Last full green:  2026-12-12 (lint, api 303 tests @ 94.10% cov, web 70 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
@@ -317,4 +317,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P8.8 (admin status terminal rule, reschedule endpoint with UTC departure and live event, "Salir en 1 / 2 / 5 min" controls; regenerated OpenAPI/TS types) · ALL GREEN 302 api / 69 web, 94.10% coverage, build · next P8.9
 2026-12-12 · Copilot SDK · P8.9 (two-client departure regression: held lock cleanup, live list flip, seat-map resync, confirm rejected with FLIGHT_DEPARTED; README, architecture, scaling, IA docs updated) · ALL GREEN 303 api / 69 web, 94.10% coverage, build · next merge to main + Docker verification · initial test consumed the WebSocket snapshot twice; retained the single initial snapshot and the integrated test passed
 2026-12-12 · Copilot SDK · Merge + Docker deployment · main includes feature/departed-status; Docker Compose stack built and running, API health 200, web 200 · next user request · no volume removal; existing Postgres and Redis reused
+2026-12-12 · Copilot SDK · Cancelled flight seat-map lockout · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next user request · initial regression failed as expected: seat-map ignored flight.updated and page only handled DEPARTED
 ```

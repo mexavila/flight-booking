@@ -122,11 +122,13 @@ Para deshabilitarlo en un despliegue, configura `ADMIN_ENABLED=false`.
    `admin-dev-token` en desarrollo).
 3. En B, cambia un vuelo a `CANCELLED`: comprueba que A muestra el nuevo estado sin recargar. Cambia a
    `DELAYED` con 45 minutos y verifica el indicador `+45 min`; vuelve a `SCHEDULED`.
-4. En B, abre **Gestionar asientos**. Usa **Llenar 10 aleatorios** y **Bloquear 10**; la ocupación y el
+4. Con el mapa del vuelo abierto en otra pestaña, vuelve a cambiarlo a `CANCELLED`: aparece el aviso de
+   cancelación, se ocultan el mapa y las acciones de reserva, y **Volver a ver vuelos** regresa al inicio.
+5. En B, abre **Gestionar asientos**. Usa **Llenar 10 aleatorios** y **Bloquear 10**; la ocupación y el
    registro de eventos deben actualizarse en vivo. Los bloqueos de esta acción expiran automáticamente.
-5. Usa **Llenar todo** y comprueba que el vuelo pasa a `SOLD_OUT`; luego **Reiniciar vuelo** y confirma
+6. Usa **Llenar todo** y comprueba que el vuelo pasa a `SOLD_OUT`; luego **Reiniciar vuelo** y confirma
    que se liberan los asientos y el estado vuelve a `SCHEDULED`.
-6. Inicia la simulación en modo `mixed` con intervalo de 500 ms y observa la ocupación y el registro en
+7. Inicia la simulación en modo `mixed` con intervalo de 500 ms y observa la ocupación y el registro en
    B. Para comprobar el mapa desde otro cliente, abre opcionalmente una tercera pestaña en
    `/flights/<id-del-vuelo>`.
 
