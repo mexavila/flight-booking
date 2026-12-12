@@ -44,10 +44,29 @@ def register_exception_handlers(app: FastAPI) -> None:
             _context(request)["session_id"],
             len(exc.errors()),
         )
-        return JSONResponse(
-            status_code=422,
-            content={"code": "VALIDATION_ERROR", "message": "Datos de entrada inválidos"},
-        )
+        content: dict[str, object] = {
+            "code": "VALIDATION_ERROR",
+            "message": "Datos de entrada inválidos",
+        }
+        if request.url.path == "/api/bookings":
+            allowed_fields = {"name", "email", "card_number", "expiry", "cvv"}
+            fields: dict[str, str] = {}
+            for error in exc.errors():
+                location = error.get("loc", ())
+                field = str(location[-1]) if location else ""
+                if field not in allowed_fields:
+                    continue
+                context = error.get("ctx")
+                message = (
+                    str(context["error"])
+                    if context and "error" in context
+                    else str(error["msg"])
+                )
+                fields.setdefault(field, message)
+            if fields:
+                content["message"] = "Revisa los datos del pago."
+                content["fields"] = fields
+        return JSONResponse(status_code=422, content=content)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

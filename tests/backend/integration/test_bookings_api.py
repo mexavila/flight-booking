@@ -1,23 +1,31 @@
 """Integration: POST /api/bookings happy path and every error; GET ticket by code."""
 
+import logging
 from datetime import UTC, datetime, timedelta
 
 from httpx import AsyncClient
+import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infrastructure.models import FlightModel
+from app.infrastructure.models import BookingModel, FlightModel
 from app.infrastructure.seed import seed_flights
 
 A = {"X-Session-Id": "sess-a"}
 B = {"X-Session-Id": "sess-b"}
 
-GOOD_CARD = {"number": "4111111111111111", "expiry": "12/30", "cvv": "123"}
-DECLINED_CARD = {"number": "4000000000000002", "expiry": "12/30", "cvv": "123"}
+GOOD_CARD = {"card_number": "4111111111111111", "expiry": "12/30", "cvv": "123"}
+DECLINED_CARD = {"card_number": "4000000000000002", "expiry": "12/30", "cvv": "123"}
 PASSENGER = {"name": "Ana Pérez", "email": "ana@example.com"}
 
 
 def _body(fid: str, seats: list[str], card: dict = GOOD_CARD) -> dict:
-    return {"flight_id": fid, "seats": seats, "passenger": PASSENGER, "payment": card}
+    return {
+        "flight_id": fid,
+        "seats": seats,
+        "passenger": PASSENGER.copy(),
+        "payment": card.copy(),
+    }
 
 
 async def _flight(api_client: AsyncClient, db_session: AsyncSession) -> dict:
@@ -94,11 +102,93 @@ async def test_booking_with_valid_lock_after_departure_is_409(
 
 async def test_booking_invalid_payload_is_422(api_client: AsyncClient, db_session: AsyncSession) -> None:
     flight = await _flight(api_client, db_session)
-    bad_card = {"number": "123", "expiry": "12/30", "cvv": "123"}
+    bad_card = {"card_number": "123", "expiry": "12/30", "cvv": "123"}
     response = await api_client.post(
         "/api/bookings", json=_body(flight["id"], ["4A"], bad_card), headers=A
     )
     assert response.status_code == 422
+    assert response.json() == {
+        "code": "VALIDATION_ERROR",
+        "message": "Revisa los datos del pago.",
+        "fields": {"card_number": "El número debe tener 16 dígitos."},
+    }
+
+
+@pytest.mark.parametrize(
+    ("section", "field", "value", "expected"),
+    [
+        ("passenger", "name", "Juan2", "Usa solo letras (mínimo 2)."),
+        (
+            "passenger",
+            "email",
+            "ana@correo",
+            "Ingresa un correo válido, por ejemplo nombre@dominio.com.",
+        ),
+        ("payment", "expiry", "13/30", "Mes inválido (01–12)."),
+        ("payment", "cvv", "12", "El CVV debe tener 3 o 4 dígitos."),
+    ],
+)
+async def test_booking_validation_returns_field_errors(
+    api_client: AsyncClient,
+    db_session: AsyncSession,
+    section: str,
+    field: str,
+    value: str,
+    expected: str,
+) -> None:
+    flight = await _flight(api_client, db_session)
+    body = _body(flight["id"], ["4A"])
+    body[section][field] = value
+
+    response = await api_client.post("/api/bookings", json=body, headers=A)
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "VALIDATION_ERROR"
+    assert response.json()["message"] == "Revisa los datos del pago."
+    assert response.json()["fields"] == {field: expected}
+
+
+async def test_booking_normalizes_passenger_and_does_not_store_or_log_card_data(
+    api_client: AsyncClient,
+    db_session: AsyncSession,
+    caplog,
+) -> None:
+    flight = await _flight(api_client, db_session)
+    await api_client.post(f"/api/flights/{flight['id']}/seats/4A/lock", headers=A)
+    body = _body(
+        flight["id"],
+        ["4A"],
+        {
+            "card_number": "4111-1111 1111-1111",
+            "expiry": "12/30",
+            "cvv": "9876",
+        },
+    )
+    body["passenger"] = {"name": "  María   José ", "email": " MARIA@EXAMPLE.COM "}
+
+    with caplog.at_level(logging.INFO):
+        response = await api_client.post("/api/bookings", json=body, headers=A)
+
+    assert response.status_code == 201
+    ticket = (await api_client.get(f"/api/bookings/{response.json()['code']}")).json()
+    assert ticket["passenger_name"] == "María José"
+    assert ticket["passenger_email"] == "maria@example.com"
+    assert "4111111111111111" not in caplog.text
+    assert "9876" not in caplog.text
+
+    booking = await db_session.scalar(
+        select(BookingModel).where(BookingModel.code == response.json()["code"])
+    )
+    assert booking is not None
+    stored_values = " ".join(
+        str(getattr(booking, column.name))
+        for column in BookingModel.__table__.columns
+    )
+    assert "4111111111111111" not in stored_values
+    assert "9876" not in stored_values
+    assert not {"card_number", "cvv"} & {
+        column.name for column in BookingModel.__table__.columns
+    }
 
 
 async def test_unknown_ticket_code_is_404(api_client: AsyncClient) -> None:

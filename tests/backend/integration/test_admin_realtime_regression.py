@@ -313,7 +313,11 @@ def test_departure_clears_lock_updates_two_clients_and_rejects_confirmation(wire
                     "flight_id": FLIGHT,
                     "seats": ["1A"],
                     "passenger": {"name": "Ana", "email": "ana@example.com"},
-                    "payment": {"number": "4111111111111111", "expiry": "12/30", "cvv": "123"},
+                    "payment": {
+                        "card_number": "4111111111111111",
+                        "expiry": "12/30",
+                        "cvv": "123",
+                    },
                 },
             )
             assert response.status_code == FlightDepartedError.status_code

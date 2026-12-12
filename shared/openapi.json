@@ -1495,9 +1495,9 @@
       },
       "CardIn": {
         "properties": {
-          "number": {
+          "card_number": {
             "type": "string",
-            "title": "Number"
+            "title": "Card Number"
           },
           "expiry": {
             "type": "string",
@@ -1510,7 +1510,7 @@
         },
         "type": "object",
         "required": [
-          "number",
+          "card_number",
           "expiry",
           "cvv"
         ],
@@ -1556,6 +1556,20 @@
           "message": {
             "type": "string",
             "title": "Message"
+          },
+          "fields": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fields"
           }
         },
         "type": "object",
@@ -1758,13 +1772,10 @@
         "properties": {
           "name": {
             "type": "string",
-            "maxLength": 120,
-            "minLength": 1,
             "title": "Name"
           },
           "email": {
             "type": "string",
-            "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
             "title": "Email"
           }
         },

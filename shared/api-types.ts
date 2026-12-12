@@ -337,8 +337,8 @@ export interface components {
         };
         /** CardIn */
         CardIn: {
-            /** Number */
-            number: string;
+            /** Card Number */
+            card_number: string;
             /** Expiry */
             expiry: string;
             /** Cvv */
@@ -359,6 +359,10 @@ export interface components {
             code: string;
             /** Message */
             message: string;
+            /** Fields */
+            fields?: {
+                [key: string]: string;
+            } | null;
         };
         /** FlightDTO */
         FlightDTO: {

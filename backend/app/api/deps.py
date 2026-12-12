@@ -30,8 +30,10 @@ from app.application.update_flight_status import UpdateFlightStatus
 from app.config import get_settings
 from app.domain.lock_store import SeatLockStore
 from app.domain.payments import MockPaymentGateway
+from app.domain.ports import Clock
 from app.infrastructure.booked_seats import SqlBookedSeatsProvider
 from app.infrastructure.booking_repository import SqlBookingRepository
+from app.infrastructure.clock import SystemClock
 from app.infrastructure.db import get_session
 from app.infrastructure.flight_repository import SqlFlightRepository
 from app.infrastructure.rate_limiter import RateLimiter
@@ -39,6 +41,13 @@ from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_lock_store import RedisSeatLockStore
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+
+def get_clock() -> Clock:
+    return SystemClock()
+
+
+ClockDep = Annotated[Clock, Depends(get_clock)]
 
 
 def get_broker(request: Request) -> RedisEventBroker:
@@ -141,7 +150,11 @@ ReleaseSeatDep = Annotated[ReleaseSeat, Depends(get_release_seat)]
 
 
 def get_confirm_booking(
-    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep, request: Request
+    session: SessionDep,
+    lock_store: LockStoreDep,
+    broker: BrokerDep,
+    request: Request,
+    clock: ClockDep,
 ) -> ConfirmBooking:
     flights = SqlFlightRepository(session)
     departure_marker = _departure_marker(session, flights, lock_store, broker, request)
@@ -151,6 +164,7 @@ def get_confirm_booking(
         lock_store,
         MockPaymentGateway(),
         broker,
+        clock=clock,
         departure_marker=departure_marker,
     )
 

@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Header
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError as PydanticValidationError
 
 from app.api.booking_schemas import BookingDTO, ConfirmBookingIn
-from app.api.deps import ConfirmBookingDep, GetBookingDep
+from app.api.deps import ClockDep, ConfirmBookingDep, GetBookingDep
 from app.api.schemas import ErrorBody
 from app.domain.bookings import Passenger
 
@@ -26,8 +28,16 @@ _CONFIRM_RESPONSES: dict[int | str, dict[str, Any]] = {
 async def confirm_booking(
     body: ConfirmBookingIn,
     use_case: ConfirmBookingDep,
+    clock: ClockDep,
     x_session_id: str = Header(default="anonymous", alias="X-Session-Id"),
 ) -> BookingDTO:
+    try:
+        body = ConfirmBookingIn.model_validate(
+            body.model_dump(), context={"clock": clock}
+        )
+    except PydanticValidationError as exc:
+        raise RequestValidationError(exc.errors()) from exc
+
     booking = await use_case.execute(
         flight_id=body.flight_id,
         seats=body.seats,

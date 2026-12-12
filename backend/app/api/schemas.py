@@ -51,3 +51,4 @@ class FlightDTO(BaseModel):
 class ErrorBody(BaseModel):
     code: str
     message: str
+    fields: dict[str, str] | None = None
