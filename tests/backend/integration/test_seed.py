@@ -3,6 +3,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.time import to_bogota
 from app.infrastructure.models import FlightModel
 from app.infrastructure.seed import SEED_END_DATE, build_demo_flights, seed_flights
 
@@ -33,7 +34,7 @@ def test_schedule_covers_five_route_pairs() -> None:
 def test_schedule_runs_through_february_2027() -> None:
     flights = build_demo_flights(NOW)
     last_departure = max(f.departure_at for f in flights)
-    assert last_departure.date() <= SEED_END_DATE
+    assert to_bogota(last_departure).date() <= SEED_END_DATE
     assert SEED_END_DATE == date(2027, 2, 28)
     # The last week before the end date must be populated (not an early cut-off).
     assert last_departure.date() > SEED_END_DATE.replace(day=21)
@@ -51,11 +52,23 @@ def test_schedule_is_always_in_the_future() -> None:
 
 def test_schedule_covers_every_month_until_the_end() -> None:
     flights = build_demo_flights(NOW)
-    months = {(f.departure_at.year, f.departure_at.month) for f in flights}
+    local_departures = [to_bogota(f.departure_at) for f in flights]
+    months = {(departure.year, departure.month) for departure in local_departures}
     # Jun 2026 .. Feb 2027 inclusive.
     expected = {(2026, 6), (2026, 7), (2026, 8), (2026, 9), (2026, 10), (2026, 11), (2026, 12)}
     expected |= {(2027, 1), (2027, 2)}
     assert expected <= months
+
+
+def test_schedule_hours_are_bogota_local_times() -> None:
+    flights = build_demo_flights(NOW)
+    bog_mde_monday = next(
+        f for f in flights
+        if f.origin == "BOG" and f.destination == "MDE"
+        and to_bogota(f.departure_at).date() == date(2026, 6, 1)
+    )
+
+    assert to_bogota(bog_mde_monday.departure_at).hour == 6
 
 
 def test_schedule_has_unique_natural_keys() -> None:

@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            8
-Next step:        P8.1
+Next step:        P8.2
 Branch:           feature/departed-status
-Last full green:  2026-12-12 (lint, api 248 tests @ 94.45% cov, web 60 tests, build)
+Last full green:  2026-12-12 (lint, api 258 tests @ 94.28% cov, web 60 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
@@ -231,7 +231,7 @@ Blocked:          no
 ## 11c. PHASE 8 — Departed status · branch `feature/departed-status`
 > Source: `.agents/improvements/phase8-departed-status.md`. Automatic departure uses Bogotá time (UTC-5); server-side guards remain authoritative.
 - [x] **P8.0 Prepare** — green baseline; read current code (status enum, Clock port, delay column, `flight.resync`, admin phase present?); paste this phase into GUIA.md, merge contract + design additions, set pointer, write findings in §14.
-- [ ] **P8.1 Time foundation (Bogotá)** — `domain/time.py` (`BOGOTA`, `bogota_today(now)`, `bogota_day_range(date) -> (start_utc, end_utc)`, `to_bogota`); `Clock.now()` returns aware UTC (settable fake clock for tests); `UTCDateTime` SQLAlchemy type decorator (re-attach UTC on SQLite); `APP_TIMEZONE`, `tzdata`; fix search date filter and seed to Bogotá. Tests: day range edge cases (23:30 Bogotá = 04:30 UTC next day), today at 20:00 Bogotá, fake clock, aware round-trip on SQLite.
+- [x] **P8.1 Time foundation (Bogotá)** — `domain/time.py` (`BOGOTA`, `bogota_today(now)`, `bogota_day_range(date) -> (start_utc, end_utc)`, `to_bogota`); `Clock.now()` returns aware UTC (settable fake clock for tests); `UTCDateTime` SQLAlchemy type decorator (re-attach UTC on SQLite); `APP_TIMEZONE`, `tzdata`; fix search date filter and seed to Bogotá. Tests: day range edge cases (23:30 Bogotá = 04:30 UTC next day), today at 20:00 Bogotá, fake clock, aware round-trip on SQLite.
 - [ ] **P8.2 Domain + migration** — `FlightStatus.DEPARTED`, `Flight.effective_departure`, `Flight.is_departed(now)`, precedence rules; migration (if Postgres enum: `ALTER TYPE … ADD VALUE`) + index on `departure_at`. Tests: boundary equality, delay postpones, CANCELLED precedence, SOLD_OUT passes to departed.
 - [ ] **P8.3 Booking guard** — `EnsureFlightBookable` domain service used by `LockSeat`, `ConfirmBooking` and admin seat ops *(if present)*; error `FLIGHT_DEPARTED 409`; lazy idempotent transition when the guard detects an unflipped departed flight. Tests per path: lock, confirm with valid lock after departure, exact boundary, delayed flight still bookable until effective time, release is no-op.
 - [ ] **P8.4 Transition + scheduler** — `MarkFlightDeparted` use case (repo `mark_departed_if_active` compare-and-set, lock cleanup, simulation stop, events `flight.updated` + `flight.resync{departed}` + `flight.occupancy`); `FlightDepartureScheduler` in lifespan with startup catch-up and `DEPARTURE_CHECK_INTERVAL_MS`. Tests with fake clock (poll, no sleeps): flips once and emits events, locks cleared, two schedulers in parallel → exactly one publish, restart catch-up, CANCELLED untouched, delay respected.
@@ -307,4 +307,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P7.11 (README two-tab admin guide; architecture token/test-only boundary; ia.md/ai-log; scaling simulation limit) · ALL GREEN 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · docs-only, no new tests required; P7.0, contract additions and §13 deviation were already present and verified
 2026-12-12 · Copilot SDK · Merge feature/admin-panel -> main (fast-forward) · ALL GREEN on merged result: 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · merged commit 1bfdf75; local feature branch removed
 2026-12-12 · Copilot SDK · P8.0 baseline + phase/contract/design additions · ALL GREEN 248 api / 60 web, 94.45% coverage · next P8.1 · Existing code: `FlightStatus`/`Flight.effective_departure_at` in `backend/app/domain/flights.py`, `Clock` Protocol in `backend/app/domain/ports.py`, delay migration `0002`, reset emits `flight.resync`, Phase 7 admin panel and simulator present; `departure_at` already indexed and SQLite naive values are currently normalized in `FlightModel.to_domain`.
+2026-12-12 · Copilot SDK · P8.1 (Bogotá time utilities, aware UTC clock and SQL type, Bogotá date search and seed) · ALL GREEN 258 api / 60 web, 94.28% coverage, build · next P8.2 · focused tests passed; the selected-only run correctly failed the global coverage threshold, then full gate passed
 ```

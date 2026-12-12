@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.flights import FlightStatus
+from app.domain.time import BOGOTA, bogota_today
 from app.infrastructure.db import session_factory
 from app.infrastructure.models import FlightModel
 
@@ -73,12 +74,15 @@ def build_demo_flights(
 ) -> list[FlightModel]:
     """Generate the schedule from `now` (exclusive lower bound) up to `end_date` inclusive."""
     current = now or datetime.now(UTC)
-    start = current.date()
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    current = current.astimezone(UTC)
+    start = bogota_today(current)
     end = end_date or SEED_END_DATE
     flights: list[FlightModel] = []
     for origin, destination, weekday, hour, price, rows, cols in _ROUTE_SCHEDULE:
         for day in _departure_days(start, end, weekday):
-            departure = datetime.combine(day, time(hour=hour), tzinfo=UTC)
+            departure = datetime.combine(day, time(hour=hour), tzinfo=BOGOTA).astimezone(UTC)
             if departure <= current:
                 continue  # never seed a flight that already departed
             flights.append(

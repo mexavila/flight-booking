@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.flights import Flight, FlightStatus
+from app.domain.time import bogota_day_range
 from app.infrastructure.models import FlightModel
 
 
@@ -24,8 +25,7 @@ class SqlFlightRepository:
         if destination:
             stmt = stmt.where(FlightModel.destination == destination)
         if day:
-            start = datetime.combine(day, time.min)
-            end = start + timedelta(days=1)
+            start, end = bogota_day_range(day)
             stmt = stmt.where(FlightModel.departure_at >= start, FlightModel.departure_at < end)
         stmt = stmt.order_by(FlightModel.departure_at)
         result = await self._session.scalars(stmt)
