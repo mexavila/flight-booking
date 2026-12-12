@@ -31,6 +31,9 @@ export function FlightCard({ flight }: { flight: Flight }) {
       <div className="flex flex-wrap items-center gap-4 text-sm text-text-muted">
         <span>{formatDate(flight.departure_at)}</span>
         <span>{formatTime(flight.departure_at)}</span>
+        {flight.status === "DELAYED" && flight.delay_minutes ? (
+          <span className="font-medium text-warning">+{flight.delay_minutes} min</span>
+        ) : null}
         <span className="font-medium text-text">{formatCOP(flight.price)}</span>
       </div>
       <div>
