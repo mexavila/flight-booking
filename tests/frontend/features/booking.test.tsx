@@ -76,6 +76,18 @@ describe("checkout", () => {
     expect(Object.keys(errors).sort()).toEqual(["cvv", "email", "expiry", "name", "number"]);
   });
 
+  it("rejects passenger names containing digits or symbols", () => {
+    const errors = validate({
+      name: "Juan2",
+      email: "ana@example.com",
+      number: "4111111111111111",
+      expiry: "12/30",
+      cvv: "123",
+    });
+
+    expect(errors.name).toBe("Usa solo letras (mínimo 2).");
+  });
+
   it("blocks submit and shows errors when the form is empty", async () => {
     installBookingFetch(201, BOOKING);
     renderCheckout();

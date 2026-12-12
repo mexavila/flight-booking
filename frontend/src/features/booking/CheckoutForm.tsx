@@ -2,6 +2,13 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Input } from "@/components/Input";
+import {
+  validateCard,
+  validateCvv,
+  validateEmail,
+  validateExpiry,
+  validateName,
+} from "@/features/booking/validation";
 
 export interface CheckoutValues {
   name: string;
@@ -15,11 +22,16 @@ export type FieldErrors = Partial<Record<keyof CheckoutValues, string>>;
 
 export function validate(values: CheckoutValues): FieldErrors {
   const errors: FieldErrors = {};
-  if (values.name.trim().length < 2) errors.name = "Ingresa el nombre del pasajero";
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(values.email)) errors.email = "Correo inválido";
-  if (values.number.replace(/\D/g, "").length !== 16) errors.number = "16 dígitos";
-  if (!/^\d{2}\/\d{2}$/.test(values.expiry)) errors.expiry = "Formato MM/YY";
-  if (!/^\d{3}$/.test(values.cvv)) errors.cvv = "3 dígitos";
+  const nameError = validateName(values.name);
+  const emailError = validateEmail(values.email);
+  const cardError = validateCard(values.number);
+  const expiryError = validateExpiry(values.expiry);
+  const cvvError = validateCvv(values.cvv);
+  if (nameError) errors.name = nameError;
+  if (emailError) errors.email = emailError;
+  if (cardError) errors.number = cardError;
+  if (expiryError) errors.expiry = expiryError;
+  if (cvvError) errors.cvv = cvvError;
   return errors;
 }
 
