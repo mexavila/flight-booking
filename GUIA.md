@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            2
-Next step:        P2.4
+Next step:        P2.5
 Branch:           feature/seat-map-locking
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -142,7 +142,7 @@ Blocked:          no
 - [x] **P2.3 Lock/Release use cases + endpoints**
   Files: `LockSeat`, `ReleaseSeat`; `POST|DELETE /api/flights/{id}/seats/{seat}/lock`; errors `SEAT_LOCKED 409, SEAT_BOOKED 409, NOT_OWNER 403, MAX_SEATS 422, FLIGHT_NOT_BOOKABLE 409, SEAT_INVALID 422`; publishes `seat.locked` / `seat.released(manual)`.
   Tests: unit + integration for each error and the happy path.
-- [ ] **P2.4 Expiry sweeper**
+- [x] **P2.4 Expiry sweeper**
   Files: `infrastructure/sweeper.py` started in app lifespan, interval `SWEEPER_INTERVAL_MS`; emits `seat.released(expired)`.
   Tests: integration with `LOCK_TTL_SECONDS` tiny (fixture); poll-with-timeout, no fixed sleep.
 - [ ] **P2.5 Seat WebSocket**
@@ -240,4 +240,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.6 gate (manual 2-tab check replaced by automated equivalents: backend test_status_events WS receives flight.updated; frontend useFlightsLive patches cache) · ALL GREEN, merged to main · next P2.1
 2026-12-11 · Codex · P2.1+P2.2 (seat domain/layout, GET /seats snapshot, Redis Lua lock store + fake + shared contract suite) · ALL GREEN, 59 api tests, 95% cov · next P2.3 · fixed protocol ordering + Redis typing; callbacks as Protocol not quoted forward-refs
 2026-12-11 · Codex · P2.3 (LockSeat toggle, ReleaseSeat, POST/DELETE lock endpoints, all error codes, seat.locked/released events) · ALL GREEN, 76 api tests, 96% cov · next P2.4 · mypy strict: responses dict typed dict[int|str, dict[str, object]]
+2026-12-11 · Codex · P2.4 (LockSweeper in lifespan, injectable clock, expired-lock release events) · ALL GREEN, 81 api tests, 96% cov, sweeper 3x stable · next P2.5
 ```

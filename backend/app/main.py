@@ -13,17 +13,30 @@ from app.api.seats import router as seats_router
 from app.api.ws import WsManager
 from app.api.ws import router as ws_router
 from app.config import get_settings
+from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_client import create_redis
+from app.infrastructure.redis_lock_store import RedisSeatLockStore
+from app.infrastructure.sweeper import LockSweeper, SqlFlightIdsProvider
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = get_settings()
     redis = create_redis()
     app.state.redis = redis
     app.state.ws_manager = WsManager(redis)
+    sweeper = LockSweeper(
+        RedisSeatLockStore(redis, settings.max_seats_per_session),
+        RedisEventBroker(redis),
+        settings.sweeper_interval_ms,
+        SqlFlightIdsProvider(),
+    )
+    app.state.sweeper = sweeper
+    await sweeper.start()
     try:
         yield
     finally:
+        await sweeper.stop()
         await app.state.ws_manager.aclose()
         await redis.aclose()
 
