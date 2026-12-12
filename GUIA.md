@@ -31,7 +31,7 @@ line in §13 and ask the user.
 ```
 Phase:            7
 Next step:        Final delivery checklist (§12)
-Branch:           feature/admin-panel
+Branch:           main (Phase 7 merged from feature/admin-panel)
 Last full green:  2026-12-12 (lint, api 248 tests @ 94.45% cov, web 60 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
@@ -291,4 +291,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P7.7-P7.9 (adminApi + token gate in sessionStorage, /admin + /admin/flights/:id routes, flights panel with status/delay, seat manager with multi-select + quick actions + reset confirm + simulation + event log) · ALL GREEN 245 api / 57 web · next P7.10 · test-utils now wraps ToastProvider; mock fetch per-path; a PowerShell Set-Content rewrite mangled accents, file rewritten
 2026-12-11 · Codex · P7.10 (two-client WS regression: list sees status/delay, seat map sees booked + resync, seq strictly increasing; public list shows CANCELLED/DELAYED+min/SOLD_OUT without reload) · ALL GREEN 248 api / 60 web · next P7.11 · hub only subscribes on the first client — tests must replace app.state.ws_manager after the lifespan starts
 2026-12-12 · Copilot SDK · P7.11 (README two-tab admin guide; architecture token/test-only boundary; ia.md/ai-log; scaling simulation limit) · ALL GREEN 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · docs-only, no new tests required; P7.0, contract additions and §13 deviation were already present and verified
+2026-12-12 · Copilot SDK · Merge feature/admin-panel -> main (fast-forward) · ALL GREEN on merged result: 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · merged commit 1bfdf75; local feature branch removed
 ```
