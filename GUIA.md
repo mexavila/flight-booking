@@ -30,10 +30,10 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            7
-Next step:        P7.11
+Next step:        Final delivery checklist (§12)
 Branch:           feature/admin-panel
-Last full green:  2026-12-11 (lint, api 248 tests @ 94.45% cov, web 60 tests, build)
-Last updated:     2026-12-11 by Codex
+Last full green:  2026-12-12 (lint, api 248 tests @ 94.45% cov, web 60 tests, build)
+Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
 
@@ -225,7 +225,7 @@ Blocked:          no
 - [x] **P7.8 Admin flights panel** — table of ALL flights (live via `useFlightsLive`), status select + delay minutes input, instant optimistic-free update (server event is the source), link "Gestionar asientos". Tests: change status calls PATCH; row updates on `flight.updated` without reload.
 - [x] **P7.9 Admin seat manager** — reuse `SeatMap` with `mode="admin"` (multi-select), action bar: Reservar · Bloquear · Liberar; quick actions: "Llenar 10 aleatorios", "Llenar todo", "Bloquear 10", "Liberar bloqueos", "Reiniciar vuelo" (confirm modal); simulation controls (mode, interval, start/stop); live occupancy strip (reuse dashboard `Stat`); **event log** (last 50 WS events: time, type, seat, seq). Design tokens only; accessible. Tests: actions call the right endpoints; log shows incoming events; reset requires confirmation.
 - [x] **P7.10 Real-time regression (user-facing)** — tests that prove, with NO reload: public list shows CANCELLED/DELAYED(+min)/SOLD_OUT badge after admin change; seat map in another client reflects admin book/lock/release/reset; dashboard counters follow. Backend two-client WS tests per action.
-- [ ] **P7.11 Docs & gate** — README section "Panel de administración (pruebas)" with the 2-tab test script (tab A `/`, tab B `/admin`); architecture.md (admin module, token, test-only, how to disable); ia.md/ai-log; scaling.md note (simulation is per-instance; use a Redis flag + leader to scale). Full gate ALL GREEN → merge.
+- [x] **P7.11 Docs & gate** — README section "Panel de administración (pruebas)" with the 2-tab test script (tab A `/`, tab B `/admin`); architecture.md (admin module, token, test-only, how to disable); ia.md/ai-log; scaling.md note (simulation is per-instance; use a Redis flag + leader to scale). Full gate ALL GREEN → merge.
 
 ---
 ## 12. Final delivery checklist (PDF §7)
@@ -290,4 +290,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P7.6 (DemandSimulator app-wide on app.state, SessionScoped adapters, /simulate + /simulations, lifespan stop_all) · ALL GREEN 245 api / 40 web · next P7.7 · simulator must be app-wide (per-request deps broke start/list) and bound to the test DB in the fixture; dashboard test leaked a failing fetch mock to the next test
 2026-12-11 · Codex · P7.7-P7.9 (adminApi + token gate in sessionStorage, /admin + /admin/flights/:id routes, flights panel with status/delay, seat manager with multi-select + quick actions + reset confirm + simulation + event log) · ALL GREEN 245 api / 57 web · next P7.10 · test-utils now wraps ToastProvider; mock fetch per-path; a PowerShell Set-Content rewrite mangled accents, file rewritten
 2026-12-11 · Codex · P7.10 (two-client WS regression: list sees status/delay, seat map sees booked + resync, seq strictly increasing; public list shows CANCELLED/DELAYED+min/SOLD_OUT without reload) · ALL GREEN 248 api / 60 web · next P7.11 · hub only subscribes on the first client — tests must replace app.state.ws_manager after the lifespan starts
+2026-12-12 · Copilot SDK · P7.11 (README two-tab admin guide; architecture token/test-only boundary; ia.md/ai-log; scaling simulation limit) · ALL GREEN 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · docs-only, no new tests required; P7.0, contract additions and §13 deviation were already present and verified
 ```

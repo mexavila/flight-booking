@@ -42,7 +42,24 @@ api → application → domain ← infrastructure
   `RedisEventBroker` (pub/sub + `seq`), `SqlBookingRepository`, `MockPaymentGateway`, `LockSweeper`,
   `BookedSetRebuilder`, `RateLimiter`.
 - **api/**: routers REST, WebSockets, DTOs Pydantic y **único lugar de cableado** (`deps.py`). Los
-  routers no tienen lógica de negocio.
+  routers no tienen lógica de negocio. `api/admin.py` publica los endpoints de prueba y
+  `admin_guard.py` protege sus peticiones.
+- **application/admin/**: casos de uso de administración que reutilizan los mismos puertos y adaptadores
+  de reservas y bloqueos; `DemandSimulator` mantiene las simulaciones mientras vive el proceso de API.
+
+## Panel de administración de pruebas (Fase 7)
+
+La interfaz `/admin` y `/admin/flights/:id` no aparece en la navegación pública. Sus endpoints
+`/api/admin/*` exigen `X-Admin-Token`, comparado en tiempo constante con `ADMIN_TOKEN`; `ADMIN_ENABLED`
+permite deshabilitarlos y hace que respondan 404. Los valores del entorno de desarrollo están en
+`.env.example`. Este token compartido es una barrera para una herramienta de pruebas, no autenticación
+adecuada para producción. Mantén `ADMIN_ENABLED=false` en producción.
+
+Las operaciones admin usan los puertos de reservas, locks y eventos ya existentes, por lo que la lista
+pública, el mapa y el dashboard reciben los eventos ordinarios. `reset` elimina las reservas y locks del
+vuelo y publica `flight.resync` para que los clientes vuelvan a solicitar su snapshot. La simulación es
+en memoria, con una instancia por proceso y como máximo una simulación por vuelo en ese proceso; no se
+coordina entre workers o réplicas.
 
 ### Principios SOLID aplicados
 
@@ -67,6 +84,7 @@ erDiagram
     timestamptz departure_at
     int price
     string status
+    int delay_minutes
     int seat_rows
     string seat_cols
   }
@@ -77,6 +95,7 @@ erDiagram
     string passenger_name
     string passenger_email
     int total
+    string source
     timestamptz created_at
   }
   BOOKING_SEATS {
@@ -129,7 +148,8 @@ confirman el mismo asiento → una sola fila; confirmar tras expirar → 410; or
 
 - Cada vuelo tiene un canal Redis `flight:{id}` y un contador `seq` (INCR) que crece monótonamente.
 - Al conectarse a `WS /ws/flights/{id}` el cliente recibe un **snapshot** (estados + ocupación + `seq`).
-- Después recibe **deltas** (`seat.locked`, `seat.released`, `seat.booked`, `flight.occupancy`).
+- Después recibe **deltas** (`seat.locked`, `seat.released`, `seat.booked`, `flight.occupancy`,
+  `flight.updated` y `flight.resync`).
 - **Resincronización**: si el `seq` salta más de +1 o el socket se reconecta, el cliente descarta los deltas
   y pide un snapshot nuevo (evita divergencias).
 - El servidor **nunca** envía el `session_id` del dueño del lock a otros clientes: cada uno compara contra
@@ -177,6 +197,8 @@ TanStack Query/React Router/vitest. La validación de email se hace con regex pa
 
 ## Límites conocidos
 
-- **Sin autenticación**: identidad por `X-Session-Id` (UUID de `sessionStorage`), suficiente para el prototipo.
+- **API pública sin autenticación**: identidad por `X-Session-Id` (UUID de `sessionStorage`), suficiente
+  para el prototipo. El token del panel admin solo protege la herramienta de pruebas y no reemplaza
+  autenticación de producción.
 - **Un solo host** en la prueba de carga; para picos agudos ver `docs/scaling.md` (réplicas + balanceador).
 - **Tema oscuro** fuera de alcance (solo tema claro con tokens).

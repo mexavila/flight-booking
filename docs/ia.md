@@ -8,6 +8,7 @@ qué se corrigió y qué aportó valor real.
 | Herramienta | Rol |
 |---|---|
 | **Codex (agente CLI, GPT-5-class)** | Ejecución autónoma de todas las fases de `GUIA.md`: scaffolding, backend, frontend, pruebas, docs. |
+| **Copilot SDK en VS Code (modelo/versión no expuestos en esta sesión)** | Reanudación de P7.11: revisión del estado, actualización documental y gate completo. |
 | **Vitest + React Testing Library** | Generación de pruebas de componentes y hooks (verificación de la salida de IA). |
 | **pytest + httpx + fakeredis + locust** | Pruebas de API, WebSocket, concurrencia y carga. |
 
@@ -23,6 +24,8 @@ antes de cada commit y de cada merge: la IA no podía avanzar con pruebas en roj
   el CURRENT POINTER con la realidad y continúa desde el primer paso pendiente."*
 - **Bloqueos de tests**: *"Si algo falla, diagnostica la causa raíz, corrige y repite TODO. Prohibido saltar
   tests, debilitar asserts o bajar la cobertura."*
+- **Panel admin**: *"Lee AGENTS.md, GUIA.md y la especificación de Fase 7; adapta la documentación al código
+  y verifica el gate completo."*
 
 ## 3. Casos donde la IA erró y cómo se corrigió (criterio propio)
 
@@ -45,6 +48,7 @@ En cada caso se corrigió la **causa raíz**, nunca el test.
 | Scaffolding y cableado (Fases 0–1) | Estructura hexagonal, configuración de pruebas, migraciones, seed. | Alto: elimina trabajo repetitivo y errores de configuración. |
 | Concurrencia (Fase 2–3) | Scripts Lua, suite de contrato de lock store, pruebas de carrera. | **Muy alto**: el reto central del enunciado. |
 | Frontend en tiempo real (Fases 2–4) | Hook de WebSocket con backoff, parcheo de caché, resincronización por `seq`. | Alto: UX en vivo sin recargar. |
+| Panel de pruebas (Fase 7) | Herramientas admin para cambiar vuelos/asientos, simular demanda y observar eventos. | Alto: permite ejercitar la sincronización en vivo sin esperar usuarios reales. |
 | Documentación (Fase 6) | README, arquitectura, escala y sustentación a partir del código real. | Alto: coherencia entre lo documentado y lo implementado. |
 
 **Tiempo estimado ahorrado**: ~30 h de trabajo manual (scaffolding + pruebas + wiring + docs).

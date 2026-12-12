@@ -53,3 +53,10 @@ Format:
 - Prompt (key): "Crea mas vuelos hasta febrero de 2027"
 - Problem found & my fix: (1) `seed_flights` compared aware vs naive datetimes (SQLite returns naive), so an incremental seed re-inserted duplicates → normalised keys with `_naive_utc`; (2) `test_lock_max_seats_is_422` assumed a 30×ABCDEF layout and broke when the flight list changed → it now derives the 5 seats from the flight's real `seat_cols`; (3) revenue-independent: kept the seed idempotent by injecting `now` instead of relying on the wall clock.
 - Time saved (est.): 25 min
+
+## 2026-12-12 — feature/admin-panel — P7.11 docs and gate
+- Tool/model: Copilot SDK in VS Code (model/version not exposed in this session)
+- Prompt (key): "Completa la documentación del panel admin de pruebas en base al código existente y ejecuta el gate completo."
+- Output used: README, architecture, AI usage and scaling docs updated to reflect the existing Phase 7 implementation; no product code changed.
+- Problem found & my fix: README and architecture still described the project as having no authentication and the README's admin request omitted the token/delay; corrected these mismatches and documented the per-process simulation limit.
+- Time saved (est.): 20 min

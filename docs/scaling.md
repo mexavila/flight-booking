@@ -1,5 +1,18 @@
 # Escalamiento: de 1000 usuarios concurrentes a más
 
+## Simulación de demanda del panel admin (Fase 7)
+
+La simulación de pruebas vive en memoria y se ejecuta en el proceso de API que recibe la petición. Solo
+hay una simulación por vuelo **dentro de ese proceso**; con varios workers o réplicas, distintas
+simulaciones del mismo vuelo pueden correr en paralelo y la lista de simulaciones no es compartida.
+Esto es aceptable para desarrollo/pruebas locales, no para coordinar pruebas distribuidas ni para
+producción.
+
+Para coordinarla al escalar, la implementación futura debe guardar el estado/lease en Redis y elegir un
+líder por vuelo mediante una clave con TTL, renovada mientras la simulación esté activa. Así solo un
+proceso ejecutaría cada simulación y el lease expiraría si el líder cae. El código actual no implementa
+esa coordinación.
+
 ## Línea base (1000 usuarios concurrentes)
 - 1000 WebSockets ≈ memoria baja (decenas de KB por conexión) → una máquina de 2–4 vCPU basta.
 - 2–4 workers `uvicorn` + 1 PostgreSQL + 1 Redis. Los locks viven en Redis (O(1)); Postgres solo recibe búsquedas y confirmaciones.

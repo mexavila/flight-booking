@@ -87,7 +87,7 @@ make load                        # prueba de carga con Locust (requiere el stack
 ```
 
 Las pruebas de backend usan **SQLite en memoria + fakeredis**, por eso no necesitan Docker.
-El último resultado completo: **lint OK · 146 pruebas de API con 96 % de cobertura · 35 pruebas web · build OK**.
+Último gate completo: **lint OK · 248 pruebas de API con 94,45 % de cobertura · 60 pruebas web · build OK**.
 
 ---
 
@@ -107,14 +107,31 @@ El último resultado completo: **lint OK · 146 pruebas de API con 96 % de cober
 > El indicador en la cabecera muestra el estado de la conexión WebSocket (verde = en vivo,
 > ámbar = reconectando). Al reconectar, el cliente pide un snapshot nuevo y se resincroniza.
 
-### Cambiar el estado de un vuelo (demo administrador)
+## Panel de administración (pruebas)
 
-```bash
-curl -X PATCH http://localhost:8000/api/admin/flights/<id>/status \
-     -H "Content-Type: application/json" -d '{"status":"DELAYED"}'
-```
+El panel permite probar cambios de estado, asientos y simulación de demanda en tiempo real; no está enlazado
+desde la navegación pública. Es una herramienta de desarrollo, no un sistema de autenticación para producción.
+En `.env.example` viene habilitado para desarrollo con `ADMIN_ENABLED=true` y `ADMIN_TOKEN=admin-dev-token`.
+La API admin exige `X-Admin-Token`; el cliente guarda el token en `sessionStorage` hasta cerrar la pestaña.
+Para deshabilitarlo en un despliegue, configura `ADMIN_ENABLED=false`.
 
-El badge del vuelo cambia en todas las listas abiertas sin recargar.
+### Prueba manual con dos pestañas
+
+1. **Pestaña A:** abre http://localhost:5173/ y busca una ruta para dejar visible la lista de vuelos.
+2. **Pestaña B:** abre http://localhost:5173/admin e introduce el valor de `ADMIN_TOKEN` (por defecto,
+   `admin-dev-token` en desarrollo).
+3. En B, cambia un vuelo a `CANCELLED`: comprueba que A muestra el nuevo estado sin recargar. Cambia a
+   `DELAYED` con 45 minutos y verifica el indicador `+45 min`; vuelve a `SCHEDULED`.
+4. En B, abre **Gestionar asientos**. Usa **Llenar 10 aleatorios** y **Bloquear 10**; la ocupación y el
+   registro de eventos deben actualizarse en vivo. Los bloqueos de esta acción expiran automáticamente.
+5. Usa **Llenar todo** y comprueba que el vuelo pasa a `SOLD_OUT`; luego **Reiniciar vuelo** y confirma
+   que se liberan los asientos y el estado vuelve a `SCHEDULED`.
+6. Inicia la simulación en modo `mixed` con intervalo de 500 ms y observa la ocupación y el registro en
+   B. Para comprobar el mapa desde otro cliente, abre opcionalmente una tercera pestaña en
+   `/flights/<id-del-vuelo>`.
+
+**Precaución:** reiniciar un vuelo elimina sus reservas de prueba y bloqueos. No habilites este panel en
+producción; las simulaciones son locales al proceso de API y no se coordinan entre réplicas.
 
 ---
 
@@ -131,8 +148,9 @@ docs/             architecture · ia · scaling · sustentacion
 
 ## Decisiones de producto clave
 
-- **Sin autenticación** (fuera de alcance): el cliente genera un UUID en `sessionStorage` y lo envía
-  como `X-Session-Id`.
+- La API pública no requiere autenticación: el cliente genera un UUID en `sessionStorage` y lo envía como
+  `X-Session-Id`. El panel de pruebas es la excepción: solo sus endpoints exigen `X-Admin-Token`; no
+  sustituye autenticación de producción y debe deshabilitarse con `ADMIN_ENABLED=false`.
 - **Bloqueo temporal de 7 min**, máximo **4 asientos** por sesión. Hacer clic en tu propio asiento lo libera.
 - **Pago simulado**: se aprueba cualquier tarjeta de 16 dígitos con vencimiento futuro y CVV de 3 dígitos;
   la tarjeta `4000 0000 0000 0002` simula un **rechazo**.
