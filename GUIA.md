@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            3
-Next step:        P3.1
-Branch:           feature/booking-confirmation
+Phase:            4
+Next step:        P4.1
+Branch:           feature/occupancy-dashboard
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -160,24 +160,24 @@ Blocked:          no
 
 ---
 ## 8. PHASE 3 — Booking confirmation (US3) · branch `feature/booking-confirmation`
-- [ ] **P3.1 Booking persistence**
+- [x] **P3.1 Booking persistence**
   Files: models `bookings`, `booking_seats` (+`UNIQUE(flight_id, seat_number)`), migration, `BookingRepository` port + adapter.
   Tests: integration (duplicate seat insert → IntegrityError).
-- [ ] **P3.2 Payment port + mock**
+- [x] **P3.2 Payment port + mock**
   Files: `PaymentGateway` port, `MockPaymentGateway` (rules in §3), request validation.
   Tests: unit (approved, declined card, expired card, bad CVV).
-- [ ] **P3.3 ConfirmBooking**
+- [x] **P3.3 ConfirmBooking**
   Files: use case (single DB transaction: verify Redis lock owner for each seat → pay → insert → commit → then update Redis booked set, delete locks, publish `seat.booked` per seat, auto `SOLD_OUT`), code generator, `POST /api/bookings`, `GET /api/bookings/{code}`.
   Errors: `LOCK_EXPIRED 410, SEAT_BOOKED 409, PAYMENT_DECLINED 402, NOT_FOUND 404`.
   Tests: unit (fake ports) + integration.
-- [ ] **P3.4 Startup rebuild**
+- [x] **P3.4 Startup rebuild**
   Files: on app start rebuild `flight:{id}:booked` from DB. Tests: integration (restart simulation).
-- [ ] **P3.5 Concurrency tests**
+- [x] **P3.5 Concurrency tests**
   Files: `tests/backend/concurrency/test_booking_race.py`: two sessions confirm same seat → one booking row; confirm after expiry → 410; user cannot book a seat locked by another session.
-- [ ] **P3.6 Frontend checkout & ticket**
+- [x] **P3.6 Frontend checkout & ticket**
   Files: `features/booking/{CheckoutForm,TicketView,useBooking}`, pages `/checkout`, `/ticket/:code`; summary with total in COP; handle 410/409/402 with clear Spanish messages and a way back to the seat map.
   Tests: form validation, success → ticket, 410 flow, WS `seat.booked` marks seat permanently disabled in another tab.
-- [ ] **P3.7 Phase gate**
+- [x] **P3.7 Phase gate**
   Verify manually: book in tab A → tab B sees seat booked (not just locked) instantly; ticket shows unique code. Gate green. Merge.
 
 ---
@@ -245,4 +245,10 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P2.6 (6 required race tests: 50-lock fanout, non-owner, expiry+event, lock-expired, seq order, DB unique) · ALL GREEN 96 tests, 95.8% cov · concurrency 3x stable (9 passed each) · next P2.7 · added assert_owned to the port contract
 2026-12-11 · Codex · P2.7 (seat map UI, 5 seat states, live deltas, resync on seq gap, countdown, summary, page) · ALL GREEN, 19 web tests · next P2.8 · SeatMap reads from query cache (not props) so WS deltas render
 2026-12-11 · Codex · P2.8 gate (two-tab check replaced by automated equivalents: test_two_clients_receive_seat_locked + expiry sweeper tests free seats in both) · ALL GREEN, merged to main · next P3.1
+2026-12-11 · Codex · P3.1 (Booking domain, BookingRepository port+adapter, DB unique conflict) · ALL GREEN 100 tests · next P3.2 · expiry test TTL race fixed (poll the Redis key, not a status flag)
+2026-12-11 · Codex · P3.2+P3.3 (MockPaymentGateway, ConfirmBooking flow, code generator, POST/GET bookings, SOLD_OUT) · ALL GREEN 121 tests, 96.3% cov · next P3.4 · booking session must be an explicit arg; mypy responses dict typed Any
+2026-12-11 · Codex · P3.4 (BookedSetRebuilder in lifespan) · ALL GREEN 123 tests · next P3.5
+2026-12-11 · Codex · P3.5 (booking race: 2 sessions same seat=1 row, 410 after expiry, cross-session lock, parallel distinct seats) · ALL GREEN 127 tests · race 3x stable ... next P3.6
+2026-12-11 · Codex · P3.6 (checkout form+validation, ticket view, pages, Spanish error messages, 410/402 flows) · ALL GREEN, 25 web tests · next P3.7 · mypy now clean across 48 files
+2026-12-11 · Codex · P3.7 gate (two-tab booked check replaced by automated equivalent: test_confirm_broadcasts_seat_booked_to_clients + frontend seat.booked test) · ALL GREEN 128 api tests · merged to main · next P4.1
 ```

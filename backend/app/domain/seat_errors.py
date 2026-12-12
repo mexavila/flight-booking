@@ -38,3 +38,8 @@ class InvalidSeatError(DomainError):
 class LockExpiredError(DomainError):
     code = "LOCK_EXPIRED"
     status_code = 410
+
+
+class PaymentDeclinedError(DomainError):
+    code = "PAYMENT_DECLINED"
+    status_code = 402

@@ -89,6 +89,23 @@ export interface SeatMapDto {
   seq: number;
 }
 
+export interface BookingDto {
+  code: string;
+  flight_id: string;
+  seats: string[];
+  passenger_name: string;
+  passenger_email: string;
+  total: number;
+  created_at: string;
+}
+
+export interface ConfirmBookingPayload {
+  flight_id: string;
+  seats: string[];
+  passenger: { name: string; email: string };
+  payment: { number: string; expiry: string; cvv: string };
+}
+
 export const api = {
   searchFlights: (params: SearchParams): Promise<Flight[]> => {
     const query = new URLSearchParams();
@@ -107,4 +124,7 @@ export const api = {
     }),
   releaseSeat: (flightId: string, seat: string): Promise<void> =>
     request<void>(`/api/flights/${flightId}/seats/${seat}/lock`, { method: "DELETE" }),
+  confirmBooking: (payload: ConfirmBookingPayload): Promise<BookingDto> =>
+    request<BookingDto>("/api/bookings", { method: "POST", body: JSON.stringify(payload) }),
+  getBooking: (code: string): Promise<BookingDto> => request<BookingDto>(`/api/bookings/${code}`),
 };

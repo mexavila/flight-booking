@@ -8,6 +8,8 @@ from typing import Annotated
 from fastapi import Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.confirm_booking import ConfirmBooking
+from app.application.get_booking import GetBooking
 from app.application.get_flight import GetFlight
 from app.application.get_seat_map import BookedProvider, GetSeatMap, SeqProvider
 from app.application.lock_seat import LockSeat
@@ -16,7 +18,9 @@ from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
 from app.config import get_settings
 from app.domain.lock_store import SeatLockStore
+from app.domain.payments import MockPaymentGateway
 from app.infrastructure.booked_seats import SqlBookedSeatsProvider
+from app.infrastructure.booking_repository import SqlBookingRepository
 from app.infrastructure.db import get_session
 from app.infrastructure.flight_repository import SqlFlightRepository
 from app.infrastructure.redis_broker import RedisEventBroker
@@ -80,6 +84,40 @@ def get_release_seat(
 
 LockSeatDep = Annotated[LockSeat, Depends(get_lock_seat)]
 ReleaseSeatDep = Annotated[ReleaseSeat, Depends(get_release_seat)]
+
+
+def get_confirm_booking(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> ConfirmBooking:
+    return ConfirmBooking(
+        SqlFlightRepository(session),
+        SqlBookingRepository(session),
+        lock_store,
+        MockPaymentGateway(),
+        broker,
+    )
+
+
+def get_get_booking(session: SessionDep) -> GetBooking:
+    return GetBooking(SqlBookingRepository(session))
+
+
+ConfirmBookingDep = Annotated[ConfirmBooking, Depends(get_confirm_booking)]
+GetBookingDep = Annotated[GetBooking, Depends(get_get_booking)]
+
+__all__ = [
+    "SessionDep",
+    "BrokerDep",
+    "LockStoreDep",
+    "SearchFlightsDep",
+    "GetFlightDep",
+    "UpdateStatusDep",
+    "SeatMapDep",
+    "LockSeatDep",
+    "ReleaseSeatDep",
+    "ConfirmBookingDep",
+    "GetBookingDep",
+]
 
 
 async def get_search_flights(session: SessionDep) -> AsyncIterator[SearchFlights]:
