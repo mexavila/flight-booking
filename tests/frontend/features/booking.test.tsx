@@ -103,6 +103,24 @@ describe("checkout", () => {
     expect(bookingRequests).toHaveLength(0);
   });
 
+  it("keeps checkout fields and submit action in keyboard tab order", async () => {
+    installBookingFetch(201, BOOKING);
+    renderCheckout();
+    const focusOrder = [
+      screen.getByLabelText("Nombre del pasajero"),
+      screen.getByLabelText("Correo"),
+      screen.getByLabelText("Número de tarjeta"),
+      screen.getByLabelText("Vencimiento (MM/YY)"),
+      screen.getByLabelText("CVV"),
+      screen.getByRole("button", { name: /confirmar y pagar/i }),
+    ];
+
+    for (const element of focusOrder) {
+      await userEvent.tab();
+      expect(element).toHaveFocus();
+    }
+  });
+
   it("shows a field error after the field is blurred", async () => {
     installBookingFetch(201, BOOKING);
     renderCheckout();
@@ -171,6 +189,20 @@ describe("checkout", () => {
     await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/bloqueo de asiento expiró/i);
     expect(screen.getByRole("button", { name: /volver al mapa de asientos/i })).toBeInTheDocument();
+  });
+
+  it("409 seat conflict shows the existing map return action", async () => {
+    installBookingFetch(409, { code: "SEAT_BOOKED", message: "conflict" });
+    renderCheckout();
+    await fillValidForm();
+    await userEvent.click(screen.getByRole("button", { name: /confirmar y pagar/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /alguien tomó ese asiento justo antes/i,
+    );
+    expect(
+      screen.getByRole("button", { name: /volver al mapa de asientos/i }),
+    ).toBeInTheDocument();
   });
 
   it("402 shows a declined message", async () => {

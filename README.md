@@ -160,6 +160,30 @@ estado. La API sigue rechazando bloqueos y confirmaciones aunque una pestaña a�
 
 ---
 
+## Validaciones del pago
+
+El formulario de checkout sanitiza y valida los datos mientras se escriben y al salir de cada campo.
+La API aplica las mismas reglas y responde con `422 VALIDATION_ERROR` y errores asociados a cada campo.
+El número de tarjeta se envía como `payment.card_number`, solo con dígitos; la tarjeta ficticia se usa
+únicamente para la simulación: no se almacena ni se registra en logs. No se aplica validación Luhn.
+
+### Prueba manual
+
+1. Busca un vuelo, elige un asiento y abre el checkout.
+2. Escribe `Juan2 Pérez!` en el nombre: se muestra `Juan Pérez`. Un nombre de una sola letra muestra
+   "Usa solo letras (mínimo 2).".
+3. Escribe `juan@correo` en el correo y sal del campo: se muestra el error de correo válido.
+4. Escribe `4242abcd424242424242424242` en la tarjeta: se muestra `4242 4242 4242 4242`.
+   Puedes editar dígitos en medio o borrar junto a un espacio sin perder la posición del cursor.
+5. Escribe `5` en vencimiento: se muestra `05/`. Pegar `12/2030` o `122030` produce `12/30`;
+   los meses se comparan con la fecha actual de Bogotá.
+6. Escribe `12ab3456` en CVV: se muestra enmascarado como `1234`.
+7. Con los demás campos válidos, usa `4000 0000 0000 0002`: el checkout conserva el rechazo simulado
+   con `402 PAYMENT_DECLINED`. Una tarjeta aprobada de prueba continúa al tiquete; `409 SEAT_BOOKED`
+   y `410 LOCK_EXPIRED` vuelven al mapa, mientras que `409 FLIGHT_DEPARTED` vuelve al buscador.
+
+---
+
 ## Estructura del repositorio
 
 ```

@@ -1,3 +1,5 @@
+import type { components } from "../../../shared/api-types";
+
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export function getSessionId(): string {
@@ -10,11 +12,7 @@ export function getSessionId(): string {
   return id;
 }
 
-export interface ApiError {
-  code: string;
-  message: string;
-  fields?: Record<string, string>;
-}
+export type ApiError = components["schemas"]["ErrorBody"];
 
 export class ApiClientError extends Error {
   code: string;
@@ -50,7 +48,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* non-JSON error */
     }
-    throw new ApiClientError(body.code, body.message, response.status, body.fields);
+    throw new ApiClientError(
+      body.code,
+      body.message,
+      response.status,
+      body.fields ?? undefined,
+    );
   }
   if (response.status === 204) {
     return undefined as T;
@@ -109,12 +112,7 @@ export interface BookingDto {
   created_at: string;
 }
 
-export interface ConfirmBookingPayload {
-  flight_id: string;
-  seats: string[];
-  passenger: { name: string; email: string };
-  payment: { card_number: string; expiry: string; cvv: string };
-}
+export type ConfirmBookingPayload = components["schemas"]["ConfirmBookingIn"];
 
 export const api = {
   searchFlights: (params: SearchParams): Promise<Flight[]> => {

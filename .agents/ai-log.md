@@ -73,3 +73,11 @@ Format:
 - Prompt (key): "Arreglar este caso, estoy eligiendo un asiento en un vuelo, en la administracion cancelo el vuelo. Debe salir un mensaje al usuario de que el vuelo fue cancelado y un boton de volver a ver vuelos que lo lleva al home y no dejarle hacer nada mas. Ahora me deja seguir normal."
 - Output used: Added a live cancellation regression and a terminal cancelled-flight view with a return-to-search action; documented the admin-to-seat-map test.
 - Problem found & my fix: The seat-map WebSocket ignored `flight.updated`, while the page only had a terminal state for `DEPARTED`; invalidate the flight detail on cancellation and hide all booking controls.
+
+## 2026-12-12 — feature/checkout-validation — P9.5 docs, accessibility, and regression gate
+- Tool/model: Copilot SDK in VS Code (model/version not exposed in this session)
+- Prompt (key): "Nueva mejora: validación y máscaras en el formulario de pago."
+- Output used: Documented the Spanish checkout validation flow and manual cases; added keyboard tab-order and `SEAT_BOOKED` 409 regression coverage alongside 410/402/success.
+- Problem found & my fix: The canonical `payment.card_number` request change exposed a departure regression fixture still sending `payment.number`; updated the fixture without changing its 409 assertion.
+- Verification: Full lint, API, frontend, and build gate passed (335 API tests, 121 frontend tests).
+- Time saved (est.): 25 min
