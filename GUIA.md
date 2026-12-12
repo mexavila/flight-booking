@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            8 (complete)
-Next step:        Await next user request
-Branch:           main
+Phase:            9
+Next step:        P9.1
+Branch:           feature/checkout-validation
 Last full green:  2026-12-12 (lint, api 303 tests @ 94.10% cov, web 70 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
@@ -61,7 +61,7 @@ Blocked:          no
 | Money | Integer `price` in COP per seat. UI formats with `Intl.NumberFormat("es-CO")`. |
 | Flight status | `SCHEDULED, DELAYED, CANCELLED, SOLD_OUT`. `SOLD_OUT` is set automatically when booked == total (and back if ever freed). `CANCELLED`/`SOLD_OUT` ⇒ lock returns `409 FLIGHT_NOT_BOOKABLE`. |
 | Booking code | `FB-` + 6 chars from `ABCDEFGHJKMNPQRSTVWXYZ23456789`; retry on unique collision. |
-| Mock payment | Fields: card (16 digits), expiry `MM/YY` (future), CVV (3 digits), holder name, email. Approved by default; card `4000000000000002` → `402 PAYMENT_DECLINED`. |
+| Mock payment | Fields: card (16 digits), expiry `MM/YY` (future), CVV (3–4 digits), holder name, email. Approved by default; card `4000000000000002` → `402 PAYMENT_DECLINED`. |
 | DB tables | `flights`, `bookings` (code UNIQUE), `booking_seats` (`UNIQUE(flight_id, seat_number)` = last line of defense). |
 | Seed data | 12+ flights on routes BOG↔MDE, BOG↔CLO, BOG↔CTG, BOG↔MIA, MDE↔CTG; departure dates relative to "today" (+1..+5 days) so searches always return data; mix of layouts (30×ABCDEF, 20×ABCD). |
 | Seed schedule (v1.1) | Daily/weekly schedule on 5 route pairs (both directions) generated from **today until 2027-02-28** (always future dates, ~950 flights, mix of 30×ABCDEF and 20×ABCD). `seed_flights` is **incremental**: inserts only missing `(origin, destination, departure_at)` keys, so an already-seeded DB picks up new dates without duplicates. |
@@ -241,6 +241,16 @@ Blocked:          no
 - [x] **P8.8 Admin support** *(only if the admin panel exists)* — manual status `DEPARTED` allowed (terminal); PATCH to any other status on a departed flight → `409 FLIGHT_DEPARTED`; new `POST /api/admin/flights/{id}/reschedule {minutes_from_now:1..1440}` (departure = now + N, delay 0, status SCHEDULED, emits `flight.updated`; allowed also on DEPARTED flights so tests can be repeated) and admin buttons "Salir en 1 / 2 / 5 min". Tests: rules + event. If the admin panel is absent: note in §14.
 - [x] **P8.9 Regression, docs, gate** — end-to-end tests (two WS clients: lock held by A, flight departs → A's lock disappears, B's list flips, A's confirm → 409). README section "Estado 'Ya salió'" with the manual script below; architecture.md (time as source of truth, two layers, compare-and-set); ia.md/ai-log; scaling.md note (scheduler per instance is safe thanks to CAS; at scale replace polling with a Redis ZSET of departures). Full gate ALL GREEN → merge.
 
+---
+## 11d. PHASE 9 — Checkout validation · branch `feature/checkout-validation`
+> Source: `.agents/improvements/phase9-checkout-validation.md`. Client validation is for UX; the API enforces the same rules.
+- [x] **P9.0 Prepare** — green baseline; read the current `CheckoutForm`, booking DTOs and error handler; paste this phase into GUIA.md, merge contract additions, update §3 CVV rule (3–4), log §13, set pointer, note findings in §14.
+- [ ] **P9.1 Pure validators & formatters** — `features/booking/validation.ts` + `format.ts` (no React): `sanitizeName/validateName`, `normalizeEmail/validateEmail`, `formatCardNumber/validateCard`, `formatExpiry(prev, next)/validateExpiry(value, now)`, `sanitizeCvv/validateCvv`. Tests (table-driven, `tests/frontend/features/booking/validation.test.ts`): names (`María José`, `O'Neil`, `Ana-Lucía` ok; `Juan2`, `J@ne`, `A` rejected/stripped); emails (valid, no `@`, no TLD, spaces, `a..b@x.co`); card (letters ignored, 17th digit ignored, paste `4111-1111-1111-1111`, 15 digits invalid); expiry (`5`→`05/`, `1226`→`12/26`, backspace over `/`, paste `12/2030` and `122030`, month `13`/`00` invalid, **with `now` = 2026-12-12: `12/26` valid, `11/26` invalid, `12/47` invalid**); CVV (letters ignored, 5th digit ignored, 2 digits invalid, 3 and 4 valid).
+- [ ] **P9.2 Input components** — `NameInput`, `EmailInput`, `CardNumberInput`, `ExpiryInput`, `CvvInput` on the existing `Input` primitive; caret preservation for card/expiry; attributes (`inputMode`, `autoComplete`, `maxLength` where useful, `aria-*`). Tests with `userEvent`: typing `4242abcd424242424242424242` → `4242 4242 4242 4242`; edit in the middle keeps the caret; backspace across a space; expiry flow; CVV masked.
+- [ ] **P9.3 Checkout integration** — wire components into `CheckoutForm`: touched/submit validation, error display, focus first invalid, normalized payload, map backend `422.fields` to inputs, keep 410/409/402 flows. Tests: submit with errors → no API call + first invalid focused + messages shown; valid submit → API called with the normalized payload (digits-only card, `MM/YY`, lowercase email); backend 422 fields appear under the right inputs; declined card `4000 0000 0000 0002` still shows the 402 message.
+- [ ] **P9.4 Backend mirror validation** — Pydantic validators with the same rules (name regex, email, 16 digits, expiry using the `Clock` port so tests control "now", CVV 3–4), normalization, `422 VALIDATION_ERROR` with `fields`; keep the mock payment decline rule; never log or persist card data. Tests: each rule (valid/invalid), expiry boundary (last day of month valid, next month rolls over), error shape, `caplog` and DB contain no card number/CVV, decline card still `402`.
+- [ ] **P9.5 Polish, regression, docs, gate** — a11y pass (labels, `aria-invalid`, tab order, focus), tokens-only styling, full checkout regression (seat → checkout → ticket, plus 410/409/402), README note "Validaciones del pago", ai-log entry. Full gate ALL GREEN → merge.
+
 ## 12. Final delivery checklist (PDF §7)
 - [x] Backend runs without console errors
 - [x] Frontend shows flights and the interactive seat map
@@ -261,6 +271,7 @@ Blocked:          no
 | 2026-12-11 | P2.5/P4.2 | WS/occupancy tests use an injectable pub/sub factory + background `listen()` collector (fakeredis `get_message` unreliable, cross-loop publish deadlocks). Production code uses real Redis pub/sub. | autonomous mode |
 | 2026-12-11 | Phase 7 (P7.1+) | **Admin token auth** added, requested by the user via `.agents/improvements/phase7-admin-panel.md`. Deviates from the original "no auth" rule but is scoped to `/api/admin/*` only: `X-Admin-Token` vs `ADMIN_TOKEN`, `hmac.compare_digest`, `ADMIN_ENABLED=false` ⇒ 404. Public REST/WS stay anonymous. Test tool, off in production. | requested by user |
 | 2026-12-12 | Phase 8 (P8.1+) | Added automatic `DEPARTED` status and Bogotá-time departure rules, requested by the user; added `tzdata` for `ZoneInfo` support on Windows. Public status set and booking policy expand, with CAS-protected transition. | requested by user |
+| 2026-12-12 | Phase 9 (P9.0+) | Add accessible client masks and matching server-side validation to checkout; CVV range becomes 3–4 digits and invalid booking payloads expose stable field errors. | requested by user |
 
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
@@ -319,4 +330,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · Merge + Docker deployment · main includes feature/departed-status; Docker Compose stack built and running, API health 200, web 200 · next user request · no volume removal; existing Postgres and Redis reused
 2026-12-12 · Copilot SDK · Cancelled flight seat-map lockout · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next user request · initial regression failed as expected: seat-map ignored flight.updated and page only handled DEPARTED
 2026-12-12 · Copilot SDK · Merge feature/cancelled-flight-ui -> main (98288fe) · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next user request · local merge; no push requested
+2026-12-12 · Copilot SDK · P9.0 baseline + phase/contract additions · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next P9.1 · Existing names: `CheckoutValues.number` maps to canonical request `payment.card_number`; `ConfirmBooking` already uses injected `Clock`, while the DTO/error handler need matching server validation and field errors
 ```

@@ -1,6 +1,6 @@
 # Contracts: REST + WebSocket events (source of truth — update on every change)
 
-Identity: header `X-Session-Id: <uuid>`. Errors: `{"code": "...", "message": "..."}`.
+Identity: header `X-Session-Id: <uuid>`. Errors: `{"code": "...", "message": "..."}`; validation errors may also include `fields`.
 Persisted instants are UTC and timezone-aware; API datetime values use ISO-8601 with an offset.
 User-facing dates and times use `America/Bogota` (UTC-5).
 
@@ -12,7 +12,7 @@ User-facing dates and times use `America/Bogota` (UTC-5).
 | `GET /api/flights/{id}/seats` | Seat map snapshot + `seq` | 200 | 404 |
 | `POST /api/flights/{id}/seats/{seat}/lock` | Lock seat (TTL) | 200 `{expires_at}` | 409 `SEAT_LOCKED`/`SEAT_BOOKED`/`FLIGHT_DEPARTED`, 422 `MAX_SEATS` |
 | `DELETE /api/flights/{id}/seats/{seat}/lock` | Release own lock | 204 | 403 `NOT_OWNER`; departed flight is a 204 no-op |
-| `POST /api/bookings` | Confirm purchase (mock payment) `{flight_id, seats[], passenger, payment}` | 201 `{code, ticket}` | 410 `LOCK_EXPIRED`, 409 `FLIGHT_DEPARTED`/other conflicts, 402 `PAYMENT_DECLINED` |
+| `POST /api/bookings` | Confirm purchase (mock payment) `{flight_id, seats[], passenger:{name,email}, payment:{card_number,expiry,cvv}}` | 201 `{code, ticket}` | 422 `VALIDATION_ERROR` with `fields`, 410 `LOCK_EXPIRED`, 409 `FLIGHT_DEPARTED`/other conflicts, 402 `PAYMENT_DECLINED` |
 | `GET /api/bookings/{code}` | Ticket | 200 | 404 |
 | `GET /api/flights/{id}/occupancy` | `{available, locked, booked, total}` | 200 | 404 |
 | `PATCH /api/admin/flights/{id}/status` | Set `SCHEDULED|DELAYED|CANCELLED|SOLD_OUT|DEPARTED` (demo admin) | 200 | 404, 409 `FLIGHT_DEPARTED` if changing a departed flight to another status |
@@ -36,6 +36,9 @@ All admin REST calls need header `X-Admin-Token: <ADMIN_TOKEN>`. Errors: `401 AD
 
 Skip reasons: `SEAT_BOOKED`, `SEAT_LOCKED_BY_OTHER`, `SEAT_INVALID`, `NO_SEATS_LEFT`. Admin lock owners are synthetic (`admin:<uuid>`), ignore `MAX_SEATS_PER_SESSION`, TTL 5..3600 s. Admin bookings carry `source="admin"`, total 0, normal `FB-XXXXXX` code. Admin ops bypass `FLIGHT_NOT_BOOKABLE`; booked seats are never overridden.
 Admin seat booking/locking after the effective departure returns `409 FLIGHT_DEPARTED`. A flight's effective departure is `departure_at + delay_minutes`; `CANCELLED` never becomes departed, the departure instant itself counts as departed, and `DEPARTED` is terminal except for the explicit reschedule operation.
+
+### Booking validation
+`POST /api/bookings` accepts `payment.card_number` as 16 digits, `payment.expiry` as `MM/YY`, and a 3–4 digit `payment.cvv`. Passenger names accept Unicode letters, spaces, apostrophes and hyphens; emails are normalized to lowercase and must be valid. A validation failure returns `422 {"code":"VALIDATION_ERROR","message":"Revisa los datos del pago.","fields":{...}}`, where field keys are `name`, `email`, `card_number`, `expiry`, and `cvv`. Card details are mock-only and must never be logged or persisted.
 
 Configuration: `APP_TIMEZONE=America/Bogota`; `DEPARTURE_CHECK_INTERVAL_MS=5000`.
 
