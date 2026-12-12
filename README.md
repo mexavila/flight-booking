@@ -62,9 +62,10 @@ Al arrancar, el contenedor `api` ejecuta automáticamente: **migraciones Alembic
 | PostgreSQL | `localhost:5432` (`flight` / `flight` / `flight`) |
 | Redis | `localhost:6379` |
 
-Datos demo: **12 vuelos** en rutas BOG↔MDE, BOG↔CLO, BOG↔CTG, BOG↔MIA, MDE↔CTG, con fechas relativas
-a hoy (días +1..+5) para que la búsqueda siempre devuelva resultados. Para recargarlos:
-`make seed`.
+Datos demo: un vuelo diario/semanal en **5 rutas en ambos sentidos** (BOG↔MDE, BOG↔CLO, BOG↔CTG,
+BOG↔MIA, MDE↔CTG) **desde hoy hasta el 28 de febrero de 2027** (≈950 vuelos), con precios y
+layouts variados (30×ABCDEF y 20×ABCD). La carga es **incremental**: re-ejecutarla no duplica y
+completa los días que falten. Para recargarlos: `make seed`.
 
 ### Opción B — desarrollo sin Docker
 

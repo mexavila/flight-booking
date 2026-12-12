@@ -64,6 +64,7 @@ Blocked:          no
 | Mock payment | Fields: card (16 digits), expiry `MM/YY` (future), CVV (3 digits), holder name, email. Approved by default; card `4000000000000002` → `402 PAYMENT_DECLINED`. |
 | DB tables | `flights`, `bookings` (code UNIQUE), `booking_seats` (`UNIQUE(flight_id, seat_number)` = last line of defense). |
 | Seed data | 12+ flights on routes BOG↔MDE, BOG↔CLO, BOG↔CTG, BOG↔MIA, MDE↔CTG; departure dates relative to "today" (+1..+5 days) so searches always return data; mix of layouts (30×ABCDEF, 20×ABCD). |
+| Seed schedule (v1.1) | Daily/weekly schedule on 5 route pairs (both directions) generated from **today until 2027-02-28** (always future dates, ~950 flights, mix of 30×ABCDEF and 20×ABCD). `seed_flights` is **incremental**: inserts only missing `(origin, destination, departure_at)` keys, so an already-seeded DB picks up new dates without duplicates. |
 | Ports | web `5173`, api `8000`, postgres `5432`, redis `6379`. |
 | Env vars | `DATABASE_URL, REDIS_URL, LOCK_TTL_SECONDS, MAX_SEATS_PER_SESSION, SWEEPER_INTERVAL_MS=1000, OCCUPANCY_COALESCE_MS=250, CORS_ORIGINS, VITE_API_URL, VITE_WS_URL` (all in `.env.example`). |
 | Test environment | SQLite in-memory (`aiosqlite`, schema via `create_all` in `tests/backend/conftest.py`) + `fakeredis[lua]` (Lua scripts need `lupa`). `python tests/run_all.py` needs NO Docker. Postgres/Redis are for dev, manual checks and load. Optional `TEST_DATABASE_URL` runs integration tests on real Postgres. |
@@ -262,4 +263,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P5.3 (locust profile, docker 8 workers + PG max_connections=400 + pool tuning) · load 1000 users realistic ramp: 0.3% fails, p95 lock ~8s; aggressive ramp 16% (burst limit documented) · results in docs/scaling.md · next P5.4 · root cause was DB pool/Postgres max_connections, not Redis locks
 2026-12-11 · Codex · P5.4+P5.5 (AsyncState loading/error/empty with retry, WS reconnect tests, accessibility) · ALL GREEN · merged to main · next P6.1
 2026-12-11 · Codex · P6.1-P6.6 (README, architecture.md, ia.md, scaling results, sustentacion.md, checklist §12) · ALL GREEN 146 api / 35 web · merged, tagged v1.0.0 · DONE
+2026-12-11 · Codex · feat(seed) daily schedule to 2027-02-28 + incremental seed · ALL GREEN 152 api (96.36% cov) / 35 web · merged to main · problems: naive-vs-aware datetime keys in SQLite made the seed re-insert; fixed with `_naive_utc` normalisation; fragile MAX_SEATS test derived from a fixed layout, now derives seats from the flight's real columns
 ```

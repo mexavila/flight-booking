@@ -48,3 +48,8 @@ Format:
 - Problem: 1000-user run showed `QueuePool limit … overflow` — Postgres `max_connections` (100) exhausted by 4 workers × pool.
 - Fix: `max_connections=400`, 8 uvicorn workers, pool 20+10, realistic think time; failures dropped from 43% to 0.3%.
 - Time saved (est.): 1 h of tuning
+
+## 2026-12-11 — feature/seed-2027 — schedule extended to Feb 2027
+- Prompt (key): "Crea mas vuelos hasta febrero de 2027"
+- Problem found & my fix: (1) `seed_flights` compared aware vs naive datetimes (SQLite returns naive), so an incremental seed re-inserted duplicates → normalised keys with `_naive_utc`; (2) `test_lock_max_seats_is_422` assumed a 30×ABCDEF layout and broke when the flight list changed → it now derives the 5 seats from the flight's real `seat_cols`; (3) revenue-independent: kept the seed idempotent by injecting `now` instead of relying on the wall clock.
+- Time saved (est.): 25 min
