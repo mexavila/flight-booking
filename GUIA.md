@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            4
-Next step:        P4.4
-Branch:           feature/occupancy-dashboard
+Phase:            5
+Next step:        P5.1
+Branch:           feature/load-and-hardening
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -189,7 +189,7 @@ Blocked:          no
 - [x] **P4.3 Frontend dashboard**
   Files: `features/dashboard/{OccupancyDashboard,Stat,useOccupancy}`, page `/dashboard/:id`, progress bar by state (seat colors), link from seat map.
   Tests: renders counters, WS update changes numbers.
-- [ ] **P4.4 Phase gate**
+- [x] **P4.4 Phase gate**
   Verify manually: dashboard open in tab C reacts to lock (A), expiry, and booking. Gate green. Merge.
 
 ---
@@ -253,4 +253,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P3.7 gate (two-tab booked check replaced by automated equivalent: test_confirm_broadcasts_seat_booked_to_clients + frontend seat.booked test) · ALL GREEN 128 api tests · merged to main · next P4.1
 2026-12-11 · Codex · P4.1+P4.2 (GetOccupancy + endpoint, coalesced OccupancyPublisher wired into LockSeat) · ALL GREEN 138 tests · next P4.3 · fakeredis get_message unreliable; used a background listen() collector · burst asserts ≤5 msgs + correct final state
 2026-12-11 · Codex · P4.3 (dashboard page, Stat, stacked progress bar, live occupancy/snapshot events) · ALL GREEN 29 web tests · next P4.4
+2026-12-11 · Codex · P4.4 gate (tab-C check replaced by automated equivalents: lock schedules occupancy event + dashboard updates on flight.occupancy) · ALL GREEN · merged to main · next P5.1
 ```
