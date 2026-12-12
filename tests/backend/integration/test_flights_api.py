@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -93,3 +93,26 @@ async def test_get_flight_missing_is_404(api_client: AsyncClient) -> None:
     response = await api_client.get("/api/flights/does-not-exist")
     assert response.status_code == 404
     assert response.json()["code"] == "NOT_FOUND"
+
+
+async def test_get_departed_flight_returns_departed_status(
+    api_client: AsyncClient, db_session: AsyncSession
+) -> None:
+    db_session.add(
+        FlightModel(
+            id="departed-flight",
+            origin="BOG",
+            destination="MDE",
+            departure_at=datetime.now(UTC) - timedelta(minutes=1),
+            price=100,
+            status="DEPARTED",
+            seat_rows=1,
+            seat_cols="A",
+        )
+    )
+    await db_session.commit()
+
+    response = await api_client.get("/api/flights/departed-flight")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "DEPARTED"

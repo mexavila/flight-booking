@@ -118,7 +118,8 @@ def _run(coro: Any, broker: Broker) -> Any:
     return asyncio.run_coroutine_threadsafe(coro, broker.loop).result(timeout=5)  # type: ignore[arg-type]
 
 
-def test_list_client_sees_status_change(wired) -> None:
+@pytest.mark.parametrize("status", [FlightStatus.DELAYED, FlightStatus.DEPARTED])
+def test_list_client_sees_status_change(wired, status: FlightStatus) -> None:
     from app.application.update_flight_status import UpdateFlightStatus
     from app.domain.flights import Flight
 
@@ -144,13 +145,17 @@ def test_list_client_sees_status_change(wired) -> None:
         with client.websocket_connect("/ws/flights") as ws:
             ws.receive_json()
             broker.wait_subscribed(flights_channel())
-            _run(use_case.execute(FLIGHT, FlightStatus.DELAYED, delay_minutes=45), broker)
+            delay_minutes = 45 if status is FlightStatus.DELAYED else 0
+            _run(use_case.execute(FLIGHT, status, delay_minutes=delay_minutes), broker)
             message = ws.receive_json()
             assert message["type"] == "flight.updated"
-            assert message["payload"]["delay_minutes"] == 45
+            assert message["payload"]["status"] == status.value
+            if status is FlightStatus.DELAYED:
+                assert message["payload"]["delay_minutes"] == 45
 
 
-def test_seatmap_client_sees_booked_then_resync(wired) -> None:
+@pytest.mark.parametrize("reason", ["reset", "departed"])
+def test_seatmap_client_sees_booked_then_resync(wired, reason: str) -> None:
     app, broker, manager, fake_redis = wired
     publisher = RedisEventBroker(fake_redis)  # type: ignore[arg-type]
     with TestClient(app) as client:
@@ -160,10 +165,10 @@ def test_seatmap_client_sees_booked_then_resync(wired) -> None:
             broker.wait_subscribed(flight_channel(FLIGHT))
             _run(publisher.publish(FLIGHT, "seat.booked", {"seat": "1A"}), broker)
             assert ws.receive_json()["type"] == "seat.booked"
-            _run(publisher.publish(FLIGHT, "flight.resync", {"reason": "reset"}), broker)
+            _run(publisher.publish(FLIGHT, "flight.resync", {"reason": reason}), broker)
             resync = ws.receive_json()
             assert resync["type"] == "flight.resync"
-            assert resync["payload"]["reason"] == "reset"
+            assert resync["payload"]["reason"] == reason
 
 
 async def test_events_have_increasing_seq_for_a_burst() -> None:
