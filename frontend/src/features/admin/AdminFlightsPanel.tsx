@@ -1,0 +1,123 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Badge } from "@/components/Badge";
+import { Skeleton } from "@/components/Skeleton";
+import { useToast } from "@/components/Toast";
+import { useFlights } from "@/features/flights/useFlights";
+import { useFlightsLive } from "@/features/flights/useFlightsLive";
+import { adminApi } from "@/lib/adminApi";
+import { formatDate, formatTime } from "@/lib/format";
+import type { Flight } from "@/lib/api";
+
+const STATUSES: Flight["status"][] = ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT"];
+
+const TONE: Record<Flight["status"], "success" | "warning" | "danger" | "neutral"> = {
+  SCHEDULED: "success",
+  DELAYED: "warning",
+  CANCELLED: "danger",
+  SOLD_OUT: "neutral",
+};
+
+export function AdminFlightsPanel() {
+  const { notify } = useToast();
+  const query = useFlights({});
+  useFlightsLive({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [delays, setDelays] = useState<Record<string, string>>({});
+
+  const changeStatus = async (flight: Flight, status: Flight["status"]) => {
+    const minutes = Number(delays[flight.id] ?? "15");
+    if (status === "DELAYED" && (!Number.isFinite(minutes) || minutes < 1)) {
+      notify("Un vuelo retrasado necesita al menos 1 minuto.", "danger");
+      return;
+    }
+    setBusy(flight.id);
+    try {
+      await adminApi.updateStatus(flight.id, status, status === "DELAYED" ? minutes : 0);
+      notify("Estado actualizado. La lista se refresca por evento.", "success");
+    } catch {
+      notify("No se pudo actualizar el estado del vuelo.", "danger");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (query.isLoading) return <Skeleton className="h-64" />;
+  if (query.isError) return <p className="text-danger">No se pudieron cargar los vuelos.</p>;
+
+  const flights = query.data ?? [];
+
+  return (
+    <div className="flex flex-col gap-3">
+      <h1 className="text-xl font-semibold text-brand-900">Vuelos ({flights.length})</h1>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-border text-left text-text-muted">
+              <th className="p-2">Ruta</th>
+              <th className="p-2">Salida</th>
+              <th className="p-2">Estado</th>
+              <th className="p-2">Cambiar</th>
+              <th className="p-2">Min. retraso</th>
+              <th className="p-2">Asientos</th>
+            </tr>
+          </thead>
+          <tbody>
+            {flights.map((flight) => (
+              <tr key={flight.id} className="border-b border-border" data-testid={`flight-row-${flight.id}`}>
+                <td className="p-2 font-medium text-brand-900">
+                  {flight.origin} → {flight.destination}
+                </td>
+                <td className="p-2 tabular-nums text-text-muted">
+                  {formatDate(flight.departure_at)} {formatTime(flight.departure_at)}
+                </td>
+                <td className="p-2">
+                  <Badge tone={TONE[flight.status]}>{flight.status}</Badge>
+                  {flight.status === "DELAYED" && flight.delay_minutes ? (
+                    <span className="ml-2 text-text-muted">+{flight.delay_minutes} min</span>
+                  ) : null}
+                </td>
+                <td className="p-2">
+                  <select
+                    aria-label={`Estado de ${flight.origin}-${flight.destination}`}
+                    className="rounded-lg border border-border bg-surface px-2 py-1"
+                    value={flight.status}
+                    disabled={busy === flight.id}
+                    onChange={(event) =>
+                      void changeStatus(flight, event.target.value as Flight["status"])
+                    }
+                  >
+                    {STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td className="p-2">
+                  <input
+                    aria-label={`Minutos de retraso para ${flight.origin}-${flight.destination}`}
+                    className="w-20 rounded-lg border border-border bg-surface px-2 py-1"
+                    inputMode="numeric"
+                    value={delays[flight.id] ?? "15"}
+                    onChange={(event) =>
+                      setDelays((prev) => ({ ...prev, [flight.id]: event.target.value }))
+                    }
+                  />
+                </td>
+                <td className="p-2">
+                  <Link to={`/admin/flights/${flight.id}`} className="text-brand-600 underline">
+                    Gestionar asientos
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-sm text-text-muted">
+        Los cambios llegan a la lista pública y al mapa en tiempo real; no hace falta recargar.
+      </p>
+    </div>
+  );
+}
