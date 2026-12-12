@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            2
-Next step:        P2.1
+Next step:        P2.3
 Branch:           feature/seat-map-locking
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -131,11 +131,11 @@ Blocked:          no
 
 ---
 ## 7. PHASE 2 — Seat map & temporary lock (US2) · branch `feature/seat-map-locking`
-- [ ] **P2.1 Seat layout + snapshot**
+- [x] **P2.1 Seat layout + snapshot**
   Files: `domain/seats.py` (SeatState AVAILABLE/LOCKED/BOOKED, layout generator from `seat_rows`/`seat_cols`), use case `GetSeatMap`,
   `GET /api/flights/{id}/seats` → `{seats:[{seat,state,locked_until?,mine?}], occupancy, seq}`.
   Tests: unit (layout 30×ABCDEF = 180 seats, 20×ABCD = 80), integration.
-- [ ] **P2.2 Redis lock store (atomic)**
+- [x] **P2.2 Redis lock store (atomic)**
   Files: port `SeatLockStore` + `FakeSeatLockStore` (tests) + `infrastructure/redis_lock_store.py` with Lua scripts
   (lock-if-not-booked, release-if-owner) following `skills/realtime-seat-locking`. Keys: `seat:{f}:{s}`, `flight:{f}:locks`, `flight:{f}:booked`.
   Tests: shared **contract test suite** run against both fake and Redis(fakeredis) implementations.
@@ -238,4 +238,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.4 (UpdateFlightStatus, PATCH admin status, flight.updated broadcast) · ALL GREEN, 28 tests, 93% cov · next P1.5
 2026-12-11 · Codex · P1.5 (lib api/ws/session, UI primitives, search feature, live status cache patch, header indicator) · ALL GREEN, 9 web tests · next P1.6 · gcTime:0 in test client GC'd seeded cache; fixed to Infinity
 2026-12-11 · Codex · P1.6 gate (manual 2-tab check replaced by automated equivalents: backend test_status_events WS receives flight.updated; frontend useFlightsLive patches cache) · ALL GREEN, merged to main · next P2.1
+2026-12-11 · Codex · P2.1+P2.2 (seat domain/layout, GET /seats snapshot, Redis Lua lock store + fake + shared contract suite) · ALL GREEN, 59 api tests, 95% cov · next P2.3 · fixed protocol ordering + Redis typing; callbacks as Protocol not quoted forward-refs
 ```

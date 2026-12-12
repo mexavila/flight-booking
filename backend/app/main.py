@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.admin import router as admin_router
 from app.api.errors import register_exception_handlers
 from app.api.flights import router as flights_router
+from app.api.seats import router as seats_router
 from app.api.ws import WsManager
 from app.api.ws import router as ws_router
 from app.config import get_settings
@@ -39,6 +40,7 @@ def create_app() -> FastAPI:
     )
     register_exception_handlers(app)
     app.include_router(flights_router)
+    app.include_router(seats_router)
     app.include_router(admin_router)
     app.include_router(ws_router)
 
