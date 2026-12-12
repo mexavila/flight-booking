@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            2
-Next step:        P2.3
+Next step:        P2.4
 Branch:           feature/seat-map-locking
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -139,7 +139,7 @@ Blocked:          no
   Files: port `SeatLockStore` + `FakeSeatLockStore` (tests) + `infrastructure/redis_lock_store.py` with Lua scripts
   (lock-if-not-booked, release-if-owner) following `skills/realtime-seat-locking`. Keys: `seat:{f}:{s}`, `flight:{f}:locks`, `flight:{f}:booked`.
   Tests: shared **contract test suite** run against both fake and Redis(fakeredis) implementations.
-- [ ] **P2.3 Lock/Release use cases + endpoints**
+- [x] **P2.3 Lock/Release use cases + endpoints**
   Files: `LockSeat`, `ReleaseSeat`; `POST|DELETE /api/flights/{id}/seats/{seat}/lock`; errors `SEAT_LOCKED 409, SEAT_BOOKED 409, NOT_OWNER 403, MAX_SEATS 422, FLIGHT_NOT_BOOKABLE 409, SEAT_INVALID 422`; publishes `seat.locked` / `seat.released(manual)`.
   Tests: unit + integration for each error and the happy path.
 - [ ] **P2.4 Expiry sweeper**
@@ -239,4 +239,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.5 (lib api/ws/session, UI primitives, search feature, live status cache patch, header indicator) · ALL GREEN, 9 web tests · next P1.6 · gcTime:0 in test client GC'd seeded cache; fixed to Infinity
 2026-12-11 · Codex · P1.6 gate (manual 2-tab check replaced by automated equivalents: backend test_status_events WS receives flight.updated; frontend useFlightsLive patches cache) · ALL GREEN, merged to main · next P2.1
 2026-12-11 · Codex · P2.1+P2.2 (seat domain/layout, GET /seats snapshot, Redis Lua lock store + fake + shared contract suite) · ALL GREEN, 59 api tests, 95% cov · next P2.3 · fixed protocol ordering + Redis typing; callbacks as Protocol not quoted forward-refs
+2026-12-11 · Codex · P2.3 (LockSeat toggle, ReleaseSeat, POST/DELETE lock endpoints, all error codes, seat.locked/released events) · ALL GREEN, 76 api tests, 96% cov · next P2.4 · mypy strict: responses dict typed dict[int|str, dict[str, object]]
 ```

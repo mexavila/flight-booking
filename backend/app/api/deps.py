@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.get_flight import GetFlight
 from app.application.get_seat_map import BookedProvider, GetSeatMap, SeqProvider
+from app.application.lock_seat import LockSeat
+from app.application.release_seat import ReleaseSeat
 from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
 from app.config import get_settings
@@ -62,6 +64,22 @@ def get_seat_map(
 
 
 SeatMapDep = Annotated[GetSeatMap, Depends(get_seat_map)]
+
+
+def get_lock_seat(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> LockSeat:
+    return LockSeat(SqlFlightRepository(session), lock_store, broker)
+
+
+def get_release_seat(
+    session: SessionDep, lock_store: LockStoreDep, broker: BrokerDep
+) -> ReleaseSeat:
+    return ReleaseSeat(SqlFlightRepository(session), lock_store, broker)
+
+
+LockSeatDep = Annotated[LockSeat, Depends(get_lock_seat)]
+ReleaseSeatDep = Annotated[ReleaseSeat, Depends(get_release_seat)]
 
 
 async def get_search_flights(session: SessionDep) -> AsyncIterator[SearchFlights]:
