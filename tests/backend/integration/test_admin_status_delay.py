@@ -8,6 +8,8 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -83,6 +85,96 @@ async def test_each_status_is_accepted(
     )
     assert response.status_code == 200
     assert response.json()["status"] == status
+
+
+@pytest.mark.parametrize("status", ["SCHEDULED", "DELAYED", "CANCELLED", "SOLD_OUT"])
+async def test_departed_flight_rejects_status_changes(
+    api_client: AsyncClient, db_session: AsyncSession, status: str
+) -> None:
+    fid = await _flight_id(api_client, db_session)
+    departed = await api_client.patch(
+        f"/api/admin/flights/{fid}/status",
+        json={"status": "DEPARTED"},
+        headers=ADMIN,
+    )
+    assert departed.status_code == 200
+
+    response = await api_client.patch(
+        f"/api/admin/flights/{fid}/status",
+        json={"status": status, "delay_minutes": 15 if status == "DELAYED" else 0},
+        headers=ADMIN,
+    )
+
+    assert response.status_code == 409
+    assert response.json()["code"] == "FLIGHT_DEPARTED"
+
+
+async def test_reschedule_reactivates_departed_flight_and_publishes_update(
+    api_client: AsyncClient,
+    db_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.infrastructure.redis_broker import RedisEventBroker
+
+    fid = await _flight_id(api_client, db_session)
+    await api_client.patch(
+        f"/api/admin/flights/{fid}/status",
+        json={"status": "DEPARTED"},
+        headers=ADMIN,
+    )
+    global_events: list[tuple[str, dict[str, object]]] = []
+    flight_events: list[tuple[str, str, dict[str, object]]] = []
+
+    async def publish_global(
+        _broker: RedisEventBroker, event_type: str, payload: dict[str, object]
+    ) -> None:
+        global_events.append((event_type, payload))
+
+    async def publish(
+        _broker: RedisEventBroker,
+        flight_id: str,
+        event_type: str,
+        payload: dict[str, object],
+    ) -> dict[str, object]:
+        flight_events.append((flight_id, event_type, payload))
+        return {}
+
+    monkeypatch.setattr(RedisEventBroker, "publish_global", publish_global)
+    monkeypatch.setattr(RedisEventBroker, "publish", publish)
+    before = datetime.now(UTC)
+
+    response = await api_client.post(
+        f"/api/admin/flights/{fid}/reschedule",
+        json={"minutes_from_now": 5},
+        headers=ADMIN,
+    )
+
+    after = datetime.now(UTC)
+    assert response.status_code == 200
+    flight = response.json()
+    assert flight["status"] == "SCHEDULED"
+    assert flight["delay_minutes"] == 0
+    departure = datetime.fromisoformat(flight["departure_at"])
+    assert before + timedelta(minutes=5) <= departure <= after + timedelta(minutes=5)
+    assert len(global_events) == len(flight_events) == 1
+    assert global_events[0][0] == flight_events[0][1] == "flight.updated"
+    assert flight_events[0][0] == fid
+    assert global_events[0][1]["status"] == "SCHEDULED"
+    event_departure = datetime.fromisoformat(str(global_events[0][1]["departure_at"]))
+    assert event_departure == departure
+
+
+@pytest.mark.parametrize("minutes", [0, 1441])
+async def test_reschedule_rejects_minutes_out_of_range(
+    api_client: AsyncClient, db_session: AsyncSession, minutes: int
+) -> None:
+    fid = await _flight_id(api_client, db_session)
+    response = await api_client.post(
+        f"/api/admin/flights/{fid}/reschedule",
+        json={"minutes_from_now": minutes},
+        headers=ADMIN,
+    )
+    assert response.status_code == 422
 
 
 # --- WebSocket: a client on /ws/flights sees the change -------------------------------
@@ -161,6 +253,9 @@ def test_ws_flights_receives_flight_updated_with_delay() -> None:
     app = main_module.create_app()
 
     class Repo:
+        async def get(self, _i: str) -> Flight:
+            return base
+
         async def update_status(self, _i: str, status: FlightStatus) -> Flight:
             return base.with_status(status, 0)
 

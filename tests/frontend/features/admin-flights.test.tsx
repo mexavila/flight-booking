@@ -75,6 +75,22 @@ describe("AdminFlightsPanel", () => {
     expect(JSON.parse(String(init.body))).toEqual({ status: "DELAYED", delay_minutes: 45 });
   });
 
+  it("reschedules a flight from an admin departure button", async () => {
+    const { fetchMock } = setup();
+    await userEvent.click(screen.getByRole("button", { name: "Salir en 1 min" }));
+
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/reschedule"))).toBe(true),
+    );
+    const [url, init] = fetchMock.mock.calls.find(([value]) =>
+      String(value).includes("/reschedule"),
+    ) as [string, RequestInit];
+    expect(url).toContain("/api/admin/flights/f1/reschedule");
+    expect(init.method).toBe("POST");
+    expect((init.headers as Record<string, string>)["X-Admin-Token"]).toBe("admin-dev-token");
+    expect(JSON.parse(String(init.body))).toEqual({ minutes_from_now: 1 });
+  });
+
   it("updates the row from a flight.updated event without reloading", async () => {
     const { client } = setup();
     await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));

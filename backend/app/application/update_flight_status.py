@@ -12,6 +12,7 @@ from __future__ import annotations
 from app.domain.errors import NotFound, ValidationError
 from app.domain.flights import Flight, FlightStatus
 from app.domain.ports import FlightRepository
+from app.domain.seat_errors import FlightDepartedError
 from app.infrastructure.redis_broker import RedisEventBroker
 
 
@@ -23,9 +24,17 @@ class UpdateFlightStatus:
     async def execute(
         self, flight_id: str, status: FlightStatus, delay_minutes: int = 0
     ) -> Flight:
+        current = await self._repo.get(flight_id)
+        if current is None:
+            raise NotFound("Vuelo no encontrado")
+        if current.status is FlightStatus.DEPARTED and status is not FlightStatus.DEPARTED:
+            raise FlightDepartedError("Un vuelo que ya salió no puede cambiar de estado")
         delay = self._normalise_delay(status, delay_minutes)
         flight = await self._persist(flight_id, status, delay)
         if flight is None:
+            latest = await self._repo.get(flight_id)
+            if latest is not None and latest.status is FlightStatus.DEPARTED:
+                raise FlightDepartedError("Un vuelo que ya salió no puede cambiar de estado")
             raise NotFound("Vuelo no encontrado")
         await self._broadcast(flight)
         return flight

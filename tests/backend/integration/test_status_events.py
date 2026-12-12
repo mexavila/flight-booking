@@ -90,6 +90,9 @@ class StubRepo:
     def __init__(self, flight: Any) -> None:
         self._flight = flight
 
+    async def get(self, _flight_id: str) -> Any:
+        return self._flight
+
     async def update_status(self, _flight_id: str, status: FlightStatus) -> Any:
         return self._flight.__class__(**{**self._flight.__dict__, "status": status})
 

@@ -24,6 +24,7 @@ from app.application.lock_seat import LockSeat
 from app.application.mark_flight_departed import MarkFlightDeparted
 from app.application.occupancy_publisher import OccupancyPublisher, TotalProvider
 from app.application.release_seat import ReleaseSeat
+from app.application.reschedule_flight import RescheduleFlight
 from app.application.search_flights import SearchFlights
 from app.application.update_flight_status import UpdateFlightStatus
 from app.config import get_settings
@@ -298,3 +299,12 @@ async def get_update_status(
 SearchFlightsDep = Annotated[SearchFlights, Depends(get_search_flights)]
 GetFlightDep = Annotated[GetFlight, Depends(get_get_flight)]
 UpdateStatusDep = Annotated[UpdateFlightStatus, Depends(get_update_status)]
+
+
+async def get_reschedule_flight(
+    session: SessionDep, broker: BrokerDep
+) -> RescheduleFlight:
+    return RescheduleFlight(SqlFlightRepository(session), broker)
+
+
+RescheduleFlightDep = Annotated[RescheduleFlight, Depends(get_reschedule_flight)]

@@ -2,7 +2,7 @@
  * Admin API client (Phase 7 test tool). Every call carries `X-Admin-Token`.
  * The token lives in `sessionStorage` only (never `localStorage`): closing the tab logs out.
  */
-import { ApiClientError } from "@/lib/api";
+import { ApiClientError, type Flight } from "@/lib/api";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 const TOKEN_KEY = "fb_admin_token";
@@ -79,6 +79,12 @@ export const adminApi = {
     adminRequest(`/api/admin/flights/${flightId}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status, delay_minutes: delayMinutes }),
+    }),
+
+  reschedule: (flightId: string, minutesFromNow: number): Promise<Flight> =>
+    adminRequest(`/api/admin/flights/${flightId}/reschedule`, {
+      method: "POST",
+      body: JSON.stringify({ minutes_from_now: minutesFromNow }),
     }),
 
   book: (flightId: string, body: SeatSelectorBody & { force?: boolean }): Promise<AdminResult> =>

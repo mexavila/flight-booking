@@ -32,7 +32,7 @@ class SqlFlightRepository:
         return [row.to_domain() for row in result]
 
     async def get(self, flight_id: str) -> Flight | None:
-        row = await self._session.get(FlightModel, flight_id)
+        row = await self._session.get(FlightModel, flight_id, populate_existing=True)
         return row.to_domain() if row else None
 
     async def departure_candidates(self, now: datetime) -> list[Flight]:
@@ -89,11 +89,29 @@ class SqlFlightRepository:
     async def set_status_and_delay(
         self, flight_id: str, status: FlightStatus, delay_minutes: int
     ) -> Flight | None:
-        """Admin: set status and delay atomically (one row, one commit)."""
-        row = await self._session.get(FlightModel, flight_id)
-        if row is None:
-            return None
-        row.status = status.value
-        row.delay_minutes = delay_minutes
+        """Admin status update; only the reschedule operation can leave DEPARTED."""
+        stmt = update(FlightModel).where(FlightModel.id == flight_id)
+        if status is not FlightStatus.DEPARTED:
+            stmt = stmt.where(FlightModel.status != FlightStatus.DEPARTED.value)
+        result = await self._session.execute(
+            stmt.values(status=status.value, delay_minutes=delay_minutes).returning(FlightModel)
+        )
+        row = result.scalar_one_or_none()
         await self._session.commit()
-        return row.to_domain()
+        return row.to_domain() if row is not None else None
+
+    async def reschedule(self, flight_id: str, departure_at: datetime) -> Flight | None:
+        stmt = (
+            update(FlightModel)
+            .where(FlightModel.id == flight_id)
+            .values(
+                departure_at=departure_at,
+                delay_minutes=0,
+                status=FlightStatus.SCHEDULED.value,
+            )
+            .returning(FlightModel)
+        )
+        result = await self._session.execute(stmt)
+        row = result.scalar_one_or_none()
+        await self._session.commit()
+        return row.to_domain() if row is not None else None

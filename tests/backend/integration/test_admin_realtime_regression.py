@@ -136,6 +136,9 @@ def test_list_client_sees_status_change(wired, status: FlightStatus) -> None:
     )
 
     class Repo:
+        async def get(self, _i: str) -> Flight:
+            return base
+
         async def set_status_and_delay(self, _i: str, s: FlightStatus, d: int) -> Flight:
             return base.with_status(s, d)
 
