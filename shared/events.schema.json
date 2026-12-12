@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RealtimeEvent",
+  "type": "object",
+  "required": [
+    "type",
+    "flight_id",
+    "seq",
+    "ts",
+    "payload"
+  ],
+  "properties": {
+    "type": {
+      "type": "string"
+    },
+    "flight_id": {
+      "type": "string"
+    },
+    "seq": {
+      "type": "integer"
+    },
+    "ts": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "payload": {
+      "type": "object"
+    }
+  }
+}
