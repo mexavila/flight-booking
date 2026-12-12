@@ -18,6 +18,10 @@ class Settings(BaseSettings):
     sweeper_interval_ms: int = 1000
     occupancy_coalesce_ms: int = 250
     cors_origins: str = "http://localhost:5173"
+    db_pool_size: int = 20
+    db_max_overflow: int = 30
+    db_pool_timeout: int = 30
+    api_workers: int = 4
 
     @property
     def cors_origin_list(self) -> list[str]:

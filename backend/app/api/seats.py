@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
-from app.api.deps import LockSeatDep, OccupancyDep, ReleaseSeatDep, SeatMapDep
+from app.api.deps import LockSeatDep, OccupancyDep, RateLimiterDep, ReleaseSeatDep, SeatMapDep
 from app.api.schemas import ErrorBody
 from app.api.seat_schemas import OccupancyDTO, SeatMapDTO
 
@@ -16,6 +16,7 @@ _LOCK_RESPONSES: dict[int | str, dict[str, object]] = {
     404: {"model": ErrorBody},
     409: {"model": ErrorBody},
     422: {"model": ErrorBody},
+    429: {"model": ErrorBody},
 }
 
 
@@ -61,8 +62,10 @@ async def lock_seat(
     flight_id: str,
     seat: str,
     use_case: LockSeatDep,
+    rate_limiter: RateLimiterDep,
     x_session_id: str = Header(default="anonymous", alias="X-Session-Id"),
 ) -> LockResponse:
+    await rate_limiter.check(f"lock:{x_session_id}")
     expires = await use_case.execute(flight_id, seat, x_session_id)
     return LockResponse(expires_at_ms=expires)
 

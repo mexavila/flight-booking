@@ -53,13 +53,15 @@ def lock_store(fake_redis: fakeredis.aioredis.FakeRedis) -> RedisSeatLockStore:
 @pytest.fixture
 async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     """AsyncClient bound to the app with the test DB session and a fakeredis broker."""
-    from app.api.deps import get_broker, get_lock_store
+    from app.api.deps import get_broker, get_lock_store, get_rate_limiter
+    from app.infrastructure.rate_limiter import RateLimiter
     from app.infrastructure.redis_broker import RedisEventBroker
     from app.main import create_app
 
     app = create_app()
     fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
     store = RedisSeatLockStore(fake, max_seats_per_session=4)
+    limiter = RateLimiter(fake, limit=30, window_seconds=60)
 
     async def _override() -> AsyncIterator[AsyncSession]:
         yield db_session
@@ -70,9 +72,13 @@ async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
     def _store() -> RedisSeatLockStore:
         return store
 
+    def _limiter() -> RateLimiter:
+        return limiter
+
     app.dependency_overrides[get_session] = _override
     app.dependency_overrides[get_broker] = _broker
     app.dependency_overrides[get_lock_store] = _store
+    app.dependency_overrides[get_rate_limiter] = _limiter
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client

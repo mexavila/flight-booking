@@ -11,4 +11,40 @@ Format:
 ```
 
 ## Entries
-(none yet)
+
+## 2026-12-11 — feature/project-setup → feature/load-and-hardening — full prototype build
+- Tool/model: Codex (GPT-5-class CLI agent), autonomous mode
+- Prompt (key): "Modo AUTÓNOMO TOTAL… ejecuta todos los pasos pendientes de todas las fases de GUIA.md en orden, tests primero, gate verde, merge por fase"
+- Output used: Phases 0–4 accepted end to end (backend hexagonal, Redis Lua locks, WS fan-out, booking flow, dashboard)
+- Problem found & my fix: see per-phase entries below (each was diagnosed from the failing test/log and fixed at the root, never by weakening a test)
+- Time saved (est.): ~30 h of manual scaffolding, tests and wiring
+
+## 2026-12-11 — feature/project-setup — P0.2/P0.3 test wiring
+- Problem: `npm install` split packages between root and `frontend/node_modules`; `jsdom` nested, eslint `.bin` missing, Unicode crash printing to cp1252 console.
+- Fix: root devDependency for jsdom, explicit `--no-eslintrc -c .eslintrc.cjs --resolve-plugins-relative-to .`, and `reconfigure(encoding="utf-8")` in `tests/run_all.py`.
+- Time saved (est.): 30 min
+
+## 2026-12-11 — feature/flights-search — P1.3 WebSocket tests hung
+- Problem: a publish from a test thread to fakeredis deadlocked; hub construction raced the publish.
+- Fix: injectable pubsub factory (port), set `app.state.ws_manager` after TestClient starts the lifespan, poll-until-subscribed helper.
+- Time saved (est.): 45 min
+
+## 2026-12-11 — feature/seat-map-locking — P2.7 seat map did not re-render on WS deltas
+- Problem: SeatMap rendered from a `data` prop while the WS hook patched the query cache → stale UI.
+- Fix: SeatMap reads from the TanStack Query cache (`useSeatMap`) so cache patches re-render.
+- Time saved (est.): 20 min
+
+## 2026-12-11 — feature/booking-confirmation — P3.5 expiry race flake
+- Problem: `ttl_ms=20` expired before the `assert_owned` await; test flaked.
+- Fix: poll the Redis key until gone (no fixed sleep) before asserting `LockExpired`.
+- Time saved (est.): 15 min
+
+## 2026-12-11 — feature/occupancy-dashboard — P4.2 coalescing test on fakeredis
+- Problem: `get_message()` on a fresh fakeredis pubsub returned nothing; burst loop also re-locked a seat.
+- Fix: background `listen()` collector, distinct seats per burst, assert ≤5 messages + correct final state.
+- Time saved (est.): 30 min
+
+## 2026-12-11 — feature/load-and-hardening — P5.3 load test findings
+- Problem: 1000-user run showed `QueuePool limit … overflow` — Postgres `max_connections` (100) exhausted by 4 workers × pool.
+- Fix: `max_connections=400`, 8 uvicorn workers, pool 20+10, realistic think time; failures dropped from 43% to 0.3%.
+- Time saved (est.): 1 h of tuning

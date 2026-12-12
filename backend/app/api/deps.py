@@ -25,6 +25,7 @@ from app.infrastructure.booked_seats import SqlBookedSeatsProvider
 from app.infrastructure.booking_repository import SqlBookingRepository
 from app.infrastructure.db import get_session
 from app.infrastructure.flight_repository import SqlFlightRepository
+from app.infrastructure.rate_limiter import RateLimiter
 from app.infrastructure.redis_broker import RedisEventBroker
 from app.infrastructure.redis_lock_store import RedisSeatLockStore
 
@@ -43,6 +44,13 @@ def get_lock_store(request: Request) -> SeatLockStore:
 
 
 LockStoreDep = Annotated[SeatLockStore, Depends(get_lock_store)]
+
+
+def get_rate_limiter(request: Request) -> RateLimiter:
+    return RateLimiter(request.app.state.redis, limit=30, window_seconds=60)
+
+
+RateLimiterDep = Annotated[RateLimiter, Depends(get_rate_limiter)]
 
 
 def get_seq_provider(broker: BrokerDep) -> SeqProvider:
