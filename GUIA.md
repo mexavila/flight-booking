@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            7
-Next step:        P7.2
+Next step:        P7.3
 Branch:           feature/admin-panel
-Last full green:  2026-12-11 (lint, api 167 tests @ 96.50% cov, web 35 tests, build)
+Last full green:  2026-12-11 (lint, api 181 tests, web 35 tests, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
 ```
@@ -216,7 +216,7 @@ Blocked:          no
 > Source: `.agents/improvements/phase7-admin-panel.md`. Test tool only: token-gated, disabled in production.
 - [x] **P7.0 Prepare** — all green baseline; read current code; paste this phase into GUIA.md, merge contract additions, log §13 deviation ("admin token auth, requested by user"); set pointer. Write findings (existing names/paths) in §14.
 - [x] **P7.1 Admin guard & config** — settings `ADMIN_ENABLED`, `ADMIN_TOKEN`; `require_admin` dependency; CORS header; `.env.example`. Tests: no token → 401, wrong → 401, ok → 200, disabled → 404, constant-time compare used.
-- [ ] **P7.2 Flight status (delay + auto SOLD_OUT)** — migration `delay_minutes` (if missing); extend `PATCH …/status`; auto SOLD_OUT/back rules; emit `flight.updated` to `flights` + `flight:{id}`. Tests: validation (DELAYED needs minutes), each status, WS client on `/ws/flights` receives the event.
+- [x] **P7.2 Flight status (delay + auto SOLD_OUT)** — migration `delay_minutes` (if missing); extend `PATCH …/status`; auto SOLD_OUT/back rules; emit `flight.updated` to `flights` + `flight:{id}`. Tests: validation (DELAYED needs minutes), each status, WS client on `/ws/flights` receives the event.
 - [ ] **P7.3 Admin use cases** — `application/admin/`: `AdminBookSeats`, `AdminLockSeats`, `AdminReleaseSeats`, `AdminResetFlight`, `SeatSelectorResolver` (random/first/all among AVAILABLE); migration `bookings.source`. Race-safe: on `IntegrityError` fall back to per-seat inserts and skip duplicates. Tests (fake ports): applied/skipped, force, selector modes, booked never overridden, sold-out auto, reset.
 - [ ] **P7.4 Admin REST** — `api/admin.py` per contract, DTOs, error mapping. Tests: each endpoint + WS events observed by a second client with increasing `seq`.
 - [ ] **P7.5 Resync & forced release** — `flight.resync` event, `reason:"forced"`; regenerate shared types (`make types`); frontend hooks handle both. Tests: backend emits; hook refetches on resync.
@@ -283,4 +283,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · feat(seed) daily schedule to 2027-02-28 + incremental seed · ALL GREEN 152 api (96.36% cov) / 35 web · merged to main · problems: naive-vs-aware datetime keys in SQLite made the seed re-insert; fixed with `_naive_utc` normalisation; fragile MAX_SEATS test derived from a fixed layout, now derives seats from the flight's real columns
 2026-12-11 · Codex · P7.0 baseline green (153 api / 35 web) + phase 7 pasted into GUIA + contracts merged + §13 deviation. Existing names to reuse: `UpdateFlightStatus`/`POST PATCH api/admin.py`, `RedisEventBroker.publish/publish_global`, `RedisSeatLockStore` (lock/release/book/active_locks/rebuild_booked), `BookingRepository.create(get_by_code/code_exists/booked_seats)`, `random_code()`, `GetOccupancy.compute_occupancy`, `BookedSetRebuilder`, `LockSweeper`, `api/deps.py` wiring, frontend `lib/api.ts` request(), `useSeatMap`/`useSeatActions`, `Seat`/`SeatMap`/`Stat`/`useFlightsLive`, `RealtimeEvent`, routes in `App.tsx`. Note: `admin.py` router prefix is already `/api/admin/flights`. · next P7.1
 2026-12-11 · Codex · P7.1 (ADMIN_ENABLED/ADMIN_TOKEN settings, `verify_admin_token` + `require_admin_token`, CORS header, .env.example/.env/compose) · ALL GREEN 167 tests 96.50% · next P7.2 · old tests calling the admin PATCH now send the token (new auth is correct, tests were outdated) · test helper `require_admin_token()` misused Depends defaults; switched to testing the pure policy `verify_admin_token`
+2026-12-11 · Codex · P7.2 (migration 0002 delay_minutes + 0003 bookings.source, Flight.effective_departure_at, delay validation, dual-channel flight.updated) · ALL GREEN 181 tests · next P7.3 · older tests posting DELAYED without minutes updated (new rule is correct)
 ```

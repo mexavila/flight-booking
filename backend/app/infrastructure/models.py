@@ -22,6 +22,7 @@ class FlightModel(Base):
     status: Mapped[str] = mapped_column(String(16))
     seat_rows: Mapped[int] = mapped_column(Integer)
     seat_cols: Mapped[str] = mapped_column(String(8))
+    delay_minutes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     def to_domain(self) -> Flight:
         departure = self.departure_at
@@ -36,6 +37,7 @@ class FlightModel(Base):
             status=FlightStatus(self.status),
             seat_rows=self.seat_rows,
             seat_cols=self.seat_cols,
+            delay_minutes=self.delay_minutes or 0,
         )
 
 
@@ -48,6 +50,7 @@ class BookingModel(Base):
     passenger_name: Mapped[str] = mapped_column(String(120))
     passenger_email: Mapped[str] = mapped_column(String(120))
     total: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(8), default="web", server_default="web")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )

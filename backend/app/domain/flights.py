@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from enum import StrEnum
 
 
@@ -29,7 +29,16 @@ class Flight:
     status: FlightStatus
     seat_rows: int
     seat_cols: str
+    delay_minutes: int = 0
 
     @property
     def total_seats(self) -> int:
         return self.seat_rows * len(self.seat_cols)
+
+    @property
+    def effective_departure_at(self) -> datetime:
+        """Scheduled departure plus the admin delay."""
+        return self.departure_at + timedelta(minutes=self.delay_minutes)
+
+    def with_status(self, status: FlightStatus, delay_minutes: int = 0) -> Flight:
+        return replace(self, status=status, delay_minutes=delay_minutes)

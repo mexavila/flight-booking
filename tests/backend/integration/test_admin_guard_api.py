@@ -1,4 +1,4 @@
-"""P7.1 — the real admin router is protected by the token."""
+﻿"""P7.1 â€” the real admin router is protected by the token."""
 
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +18,7 @@ async def test_admin_route_without_token_is_401(
     api_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     fid = await _flight_id(api_client, db_session)
-    response = await api_client.patch(f"/api/admin/flights/{fid}/status", json={"status": "DELAYED"})
+    response = await api_client.patch(f"/api/admin/flights/{fid}/status", json={"status": "DELAYED", "delay_minutes": 30})
     assert response.status_code == 401
     assert response.json()["code"] == "ADMIN_UNAUTHORIZED"
 
@@ -29,7 +29,7 @@ async def test_admin_route_with_wrong_token_is_401(
     fid = await _flight_id(api_client, db_session)
     response = await api_client.patch(
         f"/api/admin/flights/{fid}/status",
-        json={"status": "DELAYED"},
+        json={"status": "DELAYED", "delay_minutes": 30},
         headers={"X-Admin-Token": "wrong"},
     )
     assert response.status_code == 401
@@ -40,7 +40,7 @@ async def test_admin_route_with_token_is_200(
 ) -> None:
     fid = await _flight_id(api_client, db_session)
     response = await api_client.patch(
-        f"/api/admin/flights/{fid}/status", json={"status": "DELAYED"}, headers=ADMIN
+        f"/api/admin/flights/{fid}/status", json={"status": "DELAYED", "delay_minutes": 30}, headers=ADMIN
     )
     assert response.status_code == 200
     assert response.json()["status"] == "DELAYED"
@@ -58,7 +58,7 @@ async def test_admin_disabled_returns_404(api_client: AsyncClient, db_session: A
     settings.admin_enabled = False
     try:
         response = await api_client.patch(
-            f"/api/admin/flights/{fid}/status", json={"status": "DELAYED"}, headers=ADMIN
+            f"/api/admin/flights/{fid}/status", json={"status": "DELAYED", "delay_minutes": 30}, headers=ADMIN
         )
     finally:
         settings.admin_enabled = original

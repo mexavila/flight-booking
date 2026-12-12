@@ -129,7 +129,7 @@ def test_patch_status_broadcasts_flight_updated(wired) -> None:
             broker.wait_subscribed(flights_channel())
             # Exercise the use case on the SAME loop that runs the socket.
             run = asyncio.run_coroutine_threadsafe(
-                use_case.execute("f1", FlightStatus.DELAYED), broker.loop  # type: ignore[arg-type]
+                use_case.execute("f1", FlightStatus.DELAYED, delay_minutes=30), broker.loop  # type: ignore[arg-type]
             )
             run.result(timeout=5)
             message = ws.receive_json()

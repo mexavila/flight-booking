@@ -28,6 +28,8 @@ class FlightDTO(BaseModel):
     status: FlightStatusDTO
     seat_rows: int
     seat_cols: str
+    delay_minutes: int = 0
+    effective_departure_at: datetime | None = None
 
     @classmethod
     def from_domain(cls, flight: Flight) -> FlightDTO:
@@ -40,6 +42,8 @@ class FlightDTO(BaseModel):
             status=FlightStatusDTO(flight.status.value),
             seat_rows=flight.seat_rows,
             seat_cols=flight.seat_cols,
+            delay_minutes=flight.delay_minutes,
+            effective_departure_at=flight.effective_departure_at,
         )
 
 

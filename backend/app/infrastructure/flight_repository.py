@@ -42,3 +42,15 @@ class SqlFlightRepository:
         row.status = status.value
         await self._session.commit()
         return row.to_domain()
+
+    async def set_status_and_delay(
+        self, flight_id: str, status: FlightStatus, delay_minutes: int
+    ) -> Flight | None:
+        """Admin: set status and delay atomically (one row, one commit)."""
+        row = await self._session.get(FlightModel, flight_id)
+        if row is None:
+            return None
+        row.status = status.value
+        row.delay_minutes = delay_minutes
+        await self._session.commit()
+        return row.to_domain()
