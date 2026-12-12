@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            1
-Next step:        P1.4
+Next step:        P1.5
 Branch:           feature/flights-search
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -119,7 +119,7 @@ Blocked:          no
   Files: port `EventPublisher`; `infrastructure/redis_broker.py` (publish to `flight:{id}` and `flights`, per-flight `seq` via INCR);
   `api/ws.py` `ConnectionManager` (subscribe Redis → fan-out to local sockets), `WS /ws/flights`, ping/pong, idle close 60s.
   Tests: integration with fakeredis + Starlette WS test client (receives published event; ping → pong).
-- [ ] **P1.4 Flight status changes**
+- [x] **P1.4 Flight status changes**
   Files: use case `UpdateFlightStatus`, `PATCH /api/admin/flights/{id}/status`, emits `flight.updated`.
   Tests: unit + integration (WS client receives `flight.updated` after PATCH).
 - [ ] **P1.5 Frontend search**
@@ -235,4 +235,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P1.1 (domain flights, ORM models, alembic initial migration, seed) · api+lint GREEN, migration applied to live Postgres (12 flights) · next P1.2 · StrEnum bookable lives on status, tests corrected
 2026-12-11 · Codex · P1.2 (ports, SqlFlightRepository, SearchFlights/GetFlight, flights router, error handler, export_contracts + make types) · ALL GREEN, 20 tests, 91% cov · next P1.3
 2026-12-11 · Codex · P1.3 (RedisEventBroker, ChannelHub fan-out, WS /ws/flights, ping/pong) · ALL GREEN, 22 tests, 90% cov, ws tests 3x stable · next P1.4 · fixed cross-loop WS test hang via injectable pubsub factory + post-lifespan state injection
+2026-12-11 · Codex · P1.4 (UpdateFlightStatus, PATCH admin status, flight.updated broadcast) · ALL GREEN, 28 tests, 93% cov · next P1.5
 ```

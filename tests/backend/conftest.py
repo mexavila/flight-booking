@@ -29,25 +29,33 @@ async def db_session() -> AsyncIterator[AsyncSession]:
 
 
 @pytest.fixture
+async def redis_client() -> AsyncIterator[fakeredis.aioredis.FakeRedis]:
+    """Fresh fakeredis instance per test (Lua supported via lupa)."""
+    client = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    yield client
+    await client.aclose()
+
+
+@pytest.fixture
 async def api_client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
-    """AsyncClient bound to the app with the test DB session injected."""
+    """AsyncClient bound to the app with the test DB session and a fakeredis broker."""
+    from app.api.deps import get_broker
+    from app.infrastructure.redis_broker import RedisEventBroker
     from app.main import create_app
 
     app = create_app()
+    fake = fakeredis.aioredis.FakeRedis(decode_responses=True)
 
     async def _override() -> AsyncIterator[AsyncSession]:
         yield db_session
 
+    def _broker() -> RedisEventBroker:
+        return RedisEventBroker(fake)
+
     app.dependency_overrides[get_session] = _override
+    app.dependency_overrides[get_broker] = _broker
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         yield client
     app.dependency_overrides.clear()
-
-
-@pytest.fixture
-async def redis_client() -> AsyncIterator[fakeredis.aioredis.FakeRedis]:
-    """Fresh fakeredis instance per test (Lua supported via lupa)."""
-    client = fakeredis.aioredis.FakeRedis()
-    yield client
-    await client.aclose()
+    await fake.aclose()
