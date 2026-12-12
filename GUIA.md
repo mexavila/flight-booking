@@ -30,7 +30,7 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            3
-Next step:        P3.2
+Next step:        P3.4
 Branch:           feature/booking-confirmation
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
@@ -163,10 +163,10 @@ Blocked:          no
 - [x] **P3.1 Booking persistence**
   Files: models `bookings`, `booking_seats` (+`UNIQUE(flight_id, seat_number)`), migration, `BookingRepository` port + adapter.
   Tests: integration (duplicate seat insert → IntegrityError).
-- [ ] **P3.2 Payment port + mock**
+- [x] **P3.2 Payment port + mock**
   Files: `PaymentGateway` port, `MockPaymentGateway` (rules in §3), request validation.
   Tests: unit (approved, declined card, expired card, bad CVV).
-- [ ] **P3.3 ConfirmBooking**
+- [x] **P3.3 ConfirmBooking**
   Files: use case (single DB transaction: verify Redis lock owner for each seat → pay → insert → commit → then update Redis booked set, delete locks, publish `seat.booked` per seat, auto `SOLD_OUT`), code generator, `POST /api/bookings`, `GET /api/bookings/{code}`.
   Errors: `LOCK_EXPIRED 410, SEAT_BOOKED 409, PAYMENT_DECLINED 402, NOT_FOUND 404`.
   Tests: unit (fake ports) + integration.
@@ -246,4 +246,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P2.7 (seat map UI, 5 seat states, live deltas, resync on seq gap, countdown, summary, page) · ALL GREEN, 19 web tests · next P2.8 · SeatMap reads from query cache (not props) so WS deltas render
 2026-12-11 · Codex · P2.8 gate (two-tab check replaced by automated equivalents: test_two_clients_receive_seat_locked + expiry sweeper tests free seats in both) · ALL GREEN, merged to main · next P3.1
 2026-12-11 · Codex · P3.1 (Booking domain, BookingRepository port+adapter, DB unique conflict) · ALL GREEN 100 tests · next P3.2 · expiry test TTL race fixed (poll the Redis key, not a status flag)
+2026-12-11 · Codex · P3.2+P3.3 (MockPaymentGateway, ConfirmBooking flow, code generator, POST/GET bookings, SOLD_OUT) · ALL GREEN 121 tests, 96.3% cov · next P3.4 · booking session must be an explicit arg; mypy responses dict typed Any
 ```
