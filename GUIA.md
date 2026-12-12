@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            7
-Next step:        Final delivery checklist (§12)
-Branch:           main (Phase 7 merged from feature/admin-panel)
+Phase:            8
+Next step:        P8.1
+Branch:           feature/departed-status
 Last full green:  2026-12-12 (lint, api 248 tests @ 94.45% cov, web 60 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
@@ -228,6 +228,19 @@ Blocked:          no
 - [x] **P7.11 Docs & gate** — README section "Panel de administración (pruebas)" with the 2-tab test script (tab A `/`, tab B `/admin`); architecture.md (admin module, token, test-only, how to disable); ia.md/ai-log; scaling.md note (simulation is per-instance; use a Redis flag + leader to scale). Full gate ALL GREEN → merge.
 
 ---
+## 11c. PHASE 8 — Departed status · branch `feature/departed-status`
+> Source: `.agents/improvements/phase8-departed-status.md`. Automatic departure uses Bogotá time (UTC-5); server-side guards remain authoritative.
+- [x] **P8.0 Prepare** — green baseline; read current code (status enum, Clock port, delay column, `flight.resync`, admin phase present?); paste this phase into GUIA.md, merge contract + design additions, set pointer, write findings in §14.
+- [ ] **P8.1 Time foundation (Bogotá)** — `domain/time.py` (`BOGOTA`, `bogota_today(now)`, `bogota_day_range(date) -> (start_utc, end_utc)`, `to_bogota`); `Clock.now()` returns aware UTC (settable fake clock for tests); `UTCDateTime` SQLAlchemy type decorator (re-attach UTC on SQLite); `APP_TIMEZONE`, `tzdata`; fix search date filter and seed to Bogotá. Tests: day range edge cases (23:30 Bogotá = 04:30 UTC next day), today at 20:00 Bogotá, fake clock, aware round-trip on SQLite.
+- [ ] **P8.2 Domain + migration** — `FlightStatus.DEPARTED`, `Flight.effective_departure`, `Flight.is_departed(now)`, precedence rules; migration (if Postgres enum: `ALTER TYPE … ADD VALUE`) + index on `departure_at`. Tests: boundary equality, delay postpones, CANCELLED precedence, SOLD_OUT passes to departed.
+- [ ] **P8.3 Booking guard** — `EnsureFlightBookable` domain service used by `LockSeat`, `ConfirmBooking` and admin seat ops *(if present)*; error `FLIGHT_DEPARTED 409`; lazy idempotent transition when the guard detects an unflipped departed flight. Tests per path: lock, confirm with valid lock after departure, exact boundary, delayed flight still bookable until effective time, release is no-op.
+- [ ] **P8.4 Transition + scheduler** — `MarkFlightDeparted` use case (repo `mark_departed_if_active` compare-and-set, lock cleanup, simulation stop, events `flight.updated` + `flight.resync{departed}` + `flight.occupancy`); `FlightDepartureScheduler` in lifespan with startup catch-up and `DEPARTURE_CHECK_INTERVAL_MS`. Tests with fake clock (poll, no sleeps): flips once and emits events, locks cleared, two schedulers in parallel → exactly one publish, restart catch-up, CANCELLED untouched, delay respected.
+- [ ] **P8.5 Seed & demo data** — seed includes: flights earlier today (already departed), flights later today and next days, and **two demo flights `DEMO-SOON` departing ~2 and ~5 minutes after seeding** (recreated on every `make seed`). Tests: seed idempotent and produces the three cases.
+- [ ] **P8.6 API & types** — DTOs/validation with `DEPARTED`, `FLIGHT_DEPARTED` mapping, OpenAPI/`make types` regenerated, `.env.example`. Tests: REST errors; WS client on `/ws/flights` receives `flight.updated` DEPARTED and a client on `/ws/flights/{id}` receives `flight.resync`.
+- [ ] **P8.7 Frontend** — `formatBogota` util used in list, seat map header, checkout and ticket; default search date = today in Bogotá; badge "Ya salió"; disabled CTA; read-only seat map + banner; checkout `FLIGHT_DEPARTED` flow; list updates live from `flight.updated` with no reload; handle `flight.resync{departed}`. Tests: badge/CTA, banner and disabled seats, live list update, checkout error, date util edge cases.
+- [ ] **P8.8 Admin support** *(only if the admin panel exists)* — manual status `DEPARTED` allowed (terminal); PATCH to any other status on a departed flight → `409 FLIGHT_DEPARTED`; new `POST /api/admin/flights/{id}/reschedule {minutes_from_now:1..1440}` (departure = now + N, delay 0, status SCHEDULED, emits `flight.updated`; allowed also on DEPARTED flights so tests can be repeated) and admin buttons "Salir en 1 / 2 / 5 min". Tests: rules + event. If the admin panel is absent: note in §14.
+- [ ] **P8.9 Regression, docs, gate** — end-to-end tests (two WS clients: lock held by A, flight departs → A's lock disappears, B's list flips, A's confirm → 409). README section "Estado 'Ya salió'" with the manual script below; architecture.md (time as source of truth, two layers, compare-and-set); ia.md/ai-log; scaling.md note (scheduler per instance is safe thanks to CAS; at scale replace polling with a Redis ZSET of departures). Full gate ALL GREEN → merge.
+
 ## 12. Final delivery checklist (PDF §7)
 - [x] Backend runs without console errors
 - [x] Frontend shows flights and the interactive seat map
@@ -247,6 +260,7 @@ Blocked:          no
 | 2026-12-11 | P3.2 | Email validated with a regex instead of adding `email-validator` (not a GUIA-listed dependency). | autonomous mode |
 | 2026-12-11 | P2.5/P4.2 | WS/occupancy tests use an injectable pub/sub factory + background `listen()` collector (fakeredis `get_message` unreliable, cross-loop publish deadlocks). Production code uses real Redis pub/sub. | autonomous mode |
 | 2026-12-11 | Phase 7 (P7.1+) | **Admin token auth** added, requested by the user via `.agents/improvements/phase7-admin-panel.md`. Deviates from the original "no auth" rule but is scoped to `/api/admin/*` only: `X-Admin-Token` vs `ADMIN_TOKEN`, `hmac.compare_digest`, `ADMIN_ENABLED=false` ⇒ 404. Public REST/WS stay anonymous. Test tool, off in production. | requested by user |
+| 2026-12-12 | Phase 8 (P8.1+) | Added automatic `DEPARTED` status and Bogotá-time departure rules, requested by the user; added `tzdata` for `ZoneInfo` support on Windows. Public status set and booking policy expand, with CAS-protected transition. | requested by user |
 
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
@@ -292,4 +306,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P7.10 (two-client WS regression: list sees status/delay, seat map sees booked + resync, seq strictly increasing; public list shows CANCELLED/DELAYED+min/SOLD_OUT without reload) · ALL GREEN 248 api / 60 web · next P7.11 · hub only subscribes on the first client — tests must replace app.state.ws_manager after the lifespan starts
 2026-12-12 · Copilot SDK · P7.11 (README two-tab admin guide; architecture token/test-only boundary; ia.md/ai-log; scaling simulation limit) · ALL GREEN 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · docs-only, no new tests required; P7.0, contract additions and §13 deviation were already present and verified
 2026-12-12 · Copilot SDK · Merge feature/admin-panel -> main (fast-forward) · ALL GREEN on merged result: 248 api / 60 web, 94.45% coverage, build · next final delivery checklist (§12) · merged commit 1bfdf75; local feature branch removed
+2026-12-12 · Copilot SDK · P8.0 baseline + phase/contract/design additions · ALL GREEN 248 api / 60 web, 94.45% coverage · next P8.1 · Existing code: `FlightStatus`/`Flight.effective_departure_at` in `backend/app/domain/flights.py`, `Clock` Protocol in `backend/app/domain/ports.py`, delay migration `0002`, reset emits `flight.resync`, Phase 7 admin panel and simulator present; `departure_at` already indexed and SQLite naive values are currently normalized in `FlightModel.to_domain`.
 ```

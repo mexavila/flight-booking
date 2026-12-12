@@ -1,19 +1,22 @@
 # Contracts: REST + WebSocket events (source of truth — update on every change)
 
 Identity: header `X-Session-Id: <uuid>`. Errors: `{"code": "...", "message": "..."}`.
+Persisted instants are UTC and timezone-aware; API datetime values use ISO-8601 with an offset.
+User-facing dates and times use `America/Bogota` (UTC-5).
 
 ## REST
 | Method & path | Purpose | Success | Errors |
 |---|---|---|---|
-| `GET /api/flights?origin=&destination=&date=` | Search flights | 200 list | 422 |
+| `GET /api/flights?origin=&destination=&date=` | Search flights; omitted `date` defaults to today in Bogotá, and a date selects its Bogotá calendar-day interval converted to UTC | 200 list | 422 |
 | `GET /api/flights/{id}` | Flight detail | 200 | 404 |
 | `GET /api/flights/{id}/seats` | Seat map snapshot + `seq` | 200 | 404 |
-| `POST /api/flights/{id}/seats/{seat}/lock` | Lock seat (TTL) | 200 `{expires_at}` | 409 `SEAT_LOCKED`/`SEAT_BOOKED`, 422 `MAX_SEATS` |
-| `DELETE /api/flights/{id}/seats/{seat}/lock` | Release own lock | 204 | 403 `NOT_OWNER` |
-| `POST /api/bookings` | Confirm purchase (mock payment) `{flight_id, seats[], passenger, payment}` | 201 `{code, ticket}` | 410 `LOCK_EXPIRED`, 409, 402 `PAYMENT_DECLINED` |
+| `POST /api/flights/{id}/seats/{seat}/lock` | Lock seat (TTL) | 200 `{expires_at}` | 409 `SEAT_LOCKED`/`SEAT_BOOKED`/`FLIGHT_DEPARTED`, 422 `MAX_SEATS` |
+| `DELETE /api/flights/{id}/seats/{seat}/lock` | Release own lock | 204 | 403 `NOT_OWNER`; departed flight is a 204 no-op |
+| `POST /api/bookings` | Confirm purchase (mock payment) `{flight_id, seats[], passenger, payment}` | 201 `{code, ticket}` | 410 `LOCK_EXPIRED`, 409 `FLIGHT_DEPARTED`/other conflicts, 402 `PAYMENT_DECLINED` |
 | `GET /api/bookings/{code}` | Ticket | 200 | 404 |
 | `GET /api/flights/{id}/occupancy` | `{available, locked, booked, total}` | 200 | 404 |
-| `PATCH /api/admin/flights/{id}/status` | Set `SCHEDULED|DELAYED|CANCELLED|SOLD_OUT` (demo admin) | 200 | 404 |
+| `PATCH /api/admin/flights/{id}/status` | Set `SCHEDULED|DELAYED|CANCELLED|SOLD_OUT|DEPARTED` (demo admin) | 200 | 404, 409 `FLIGHT_DEPARTED` if changing a departed flight to another status |
+| `POST /api/admin/flights/{id}/reschedule` | `{minutes_from_now:1..1440}`; reschedules, including a departed flight, to `SCHEDULED` | 200 flight | 404, 422 |
 | `GET /health` | Liveness | 200 | |
 
 ## Admin API (Phase 7 — test tool, requires `X-Admin-Token`)
@@ -32,6 +35,9 @@ All admin REST calls need header `X-Admin-Token: <ADMIN_TOKEN>`. Errors: `401 AD
 | `GET /api/admin/simulations` | — | 200 `[{flight_id, mode, interval_ms, started_at}]` |
 
 Skip reasons: `SEAT_BOOKED`, `SEAT_LOCKED_BY_OTHER`, `SEAT_INVALID`, `NO_SEATS_LEFT`. Admin lock owners are synthetic (`admin:<uuid>`), ignore `MAX_SEATS_PER_SESSION`, TTL 5..3600 s. Admin bookings carry `source="admin"`, total 0, normal `FB-XXXXXX` code. Admin ops bypass `FLIGHT_NOT_BOOKABLE`; booked seats are never overridden.
+Admin seat booking/locking after the effective departure returns `409 FLIGHT_DEPARTED`. A flight's effective departure is `departure_at + delay_minutes`; `CANCELLED` never becomes departed, the departure instant itself counts as departed, and `DEPARTED` is terminal except for the explicit reschedule operation.
+
+Configuration: `APP_TIMEZONE=America/Bogota`; `DEPARTURE_CHECK_INTERVAL_MS=5000`.
 
 ## WebSocket
 - `WS /ws/flights` → search list updates (`flight.updated`).
@@ -49,8 +55,8 @@ Skip reasons: `SEAT_BOOKED`, `SEAT_LOCKED_BY_OTHER`, `SEAT_INVALID`, `NO_SEATS_L
 | `seat.released` | `{seat, reason:"manual"\|"expired"}` | Manual release or TTL expiry |
 | `seat.booked` | `{seat}` | Booking committed (permanent) |
 | `flight.occupancy` | `{available, locked, booked, total}` | After any seat event (coalesce ≤ 250 ms) |
-| `flight.updated` | `{id, status, delay_minutes, departure_at}` | Admin status change / delay / auto SOLD_OUT. Effective departure = scheduled + delay (computed by the client). |
-| `flight.resync` | `{reason:"reset"\|"bulk"}` | Admin reset/bulk change: client discards deltas and refetches seats + occupancy |
+| `flight.updated` | `{id, status, delay_minutes, departure_at}` | Admin status change / delay / auto SOLD_OUT / DEPARTED. `status` includes `DEPARTED`; effective departure = scheduled + delay. |
+| `flight.resync` | `{reason:"reset"\|"bulk"\|"departed"}` | Admin reset/bulk change or departure: client discards deltas and refetches seats + occupancy |
 
 `seat.released.reason` ∈ `manual | expired | forced` (`forced` = admin release). Every admin action emits one event per affected seat with increasing `seq`, so real-time behavior matches the real flows.
 
