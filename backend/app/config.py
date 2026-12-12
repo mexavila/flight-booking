@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     db_pool_timeout: int = 30
     api_workers: int = 4
 
+    # --- Admin panel (Phase 7): test tool, disabled in production ---
+    admin_enabled: bool = True
+    admin_token: str = "admin-dev-token"
+    admin_lock_ttl_min_seconds: int = 5
+    admin_lock_ttl_max_seconds: int = 3600
+    simulation_interval_min_ms: int = 200
+    simulation_interval_max_ms: int = 10000
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

@@ -38,6 +38,8 @@ services:
       DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
       DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
       API_WORKERS: ${API_WORKERS:-8}
+      ADMIN_ENABLED: ${ADMIN_ENABLED:-true}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-admin-dev-token}
     command: >
       sh -c "alembic upgrade head && python -m app.infrastructure.seed && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers $${API_WORKERS:-4}"
     ports:

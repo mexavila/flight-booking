@@ -29,10 +29,10 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            6 (complete)
-Next step:        none — project delivered (v1.0.0)
-Branch:           feature/docs → merged to main
-Last full green:  2026-12-11 (lint, api 146 tests @ 96.4% cov, web 35 tests, build)
+Phase:            7
+Next step:        P7.2
+Branch:           feature/admin-panel
+Last full green:  2026-12-11 (lint, api 167 tests @ 96.50% cov, web 35 tests, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
 ```
@@ -212,6 +212,22 @@ Blocked:          no
 - [x] **P6.6 Final checklist (from the PDF)** — tick each in §12, full gate green from a clean clone (`git clone` → README steps work). Merge; tag `v1.0.0`.
 
 ---
+## 11b. PHASE 7 — Admin panel for real-time testing · branch `feature/admin-panel`
+> Source: `.agents/improvements/phase7-admin-panel.md`. Test tool only: token-gated, disabled in production.
+- [x] **P7.0 Prepare** — all green baseline; read current code; paste this phase into GUIA.md, merge contract additions, log §13 deviation ("admin token auth, requested by user"); set pointer. Write findings (existing names/paths) in §14.
+- [x] **P7.1 Admin guard & config** — settings `ADMIN_ENABLED`, `ADMIN_TOKEN`; `require_admin` dependency; CORS header; `.env.example`. Tests: no token → 401, wrong → 401, ok → 200, disabled → 404, constant-time compare used.
+- [ ] **P7.2 Flight status (delay + auto SOLD_OUT)** — migration `delay_minutes` (if missing); extend `PATCH …/status`; auto SOLD_OUT/back rules; emit `flight.updated` to `flights` + `flight:{id}`. Tests: validation (DELAYED needs minutes), each status, WS client on `/ws/flights` receives the event.
+- [ ] **P7.3 Admin use cases** — `application/admin/`: `AdminBookSeats`, `AdminLockSeats`, `AdminReleaseSeats`, `AdminResetFlight`, `SeatSelectorResolver` (random/first/all among AVAILABLE); migration `bookings.source`. Race-safe: on `IntegrityError` fall back to per-seat inserts and skip duplicates. Tests (fake ports): applied/skipped, force, selector modes, booked never overridden, sold-out auto, reset.
+- [ ] **P7.4 Admin REST** — `api/admin.py` per contract, DTOs, error mapping. Tests: each endpoint + WS events observed by a second client with increasing `seq`.
+- [ ] **P7.5 Resync & forced release** — `flight.resync` event, `reason:"forced"`; regenerate shared types (`make types`); frontend hooks handle both. Tests: backend emits; hook refetches on resync.
+- [ ] **P7.6 Demand simulation** — service + start/stop/list endpoints + lifespan cleanup; modes book/lock/mixed; stops at sold out. Tests with tiny interval (poll, no sleeps): events flow, stop works, one per flight, shutdown cancels.
+- [ ] **P7.7 Admin shell (frontend)** — routes `/admin` and `/admin/flights/:id`; token gate (`sessionStorage`, never localStorage; clear button); `lib/adminApi.ts` adds `X-Admin-Token`; handle 401/404 with clear Spanish messages; no link from public nav. Tests: gate, 401 flow.
+- [ ] **P7.8 Admin flights panel** — table of ALL flights (live via `useFlightsLive`), status select + delay minutes input, instant optimistic-free update (server event is the source), link "Gestionar asientos". Tests: change status calls PATCH; row updates on `flight.updated` without reload.
+- [ ] **P7.9 Admin seat manager** — reuse `SeatMap` with `mode="admin"` (multi-select), action bar: Reservar · Bloquear · Liberar; quick actions: "Llenar 10 aleatorios", "Llenar todo", "Bloquear 10", "Liberar bloqueos", "Reiniciar vuelo" (confirm modal); simulation controls (mode, interval, start/stop); live occupancy strip (reuse dashboard `Stat`); **event log** (last 50 WS events: time, type, seat, seq). Design tokens only; accessible. Tests: actions call the right endpoints; log shows incoming events; reset requires confirmation.
+- [ ] **P7.10 Real-time regression (user-facing)** — tests that prove, with NO reload: public list shows CANCELLED/DELAYED(+min)/SOLD_OUT badge after admin change; seat map in another client reflects admin book/lock/release/reset; dashboard counters follow. Backend two-client WS tests per action.
+- [ ] **P7.11 Docs & gate** — README section "Panel de administración (pruebas)" with the 2-tab test script (tab A `/`, tab B `/admin`); architecture.md (admin module, token, test-only, how to disable); ia.md/ai-log; scaling.md note (simulation is per-instance; use a Redis flag + leader to scale). Full gate ALL GREEN → merge.
+
+---
 ## 12. Final delivery checklist (PDF §7)
 - [x] Backend runs without console errors
 - [x] Frontend shows flights and the interactive seat map
@@ -230,6 +246,7 @@ Blocked:          no
 | 2026-12-11 | P5.3 | Load-test tuning: compose runs 8 uvicorn workers, PG `max_connections=400`, pool 20+10; locust think-time 1–3 s. Root cause of failures was DB pool exhaustion, documented in docs/scaling.md. | autonomous mode |
 | 2026-12-11 | P3.2 | Email validated with a regex instead of adding `email-validator` (not a GUIA-listed dependency). | autonomous mode |
 | 2026-12-11 | P2.5/P4.2 | WS/occupancy tests use an injectable pub/sub factory + background `listen()` collector (fakeredis `get_message` unreliable, cross-loop publish deadlocks). Production code uses real Redis pub/sub. | autonomous mode |
+| 2026-12-11 | Phase 7 (P7.1+) | **Admin token auth** added, requested by the user via `.agents/improvements/phase7-admin-panel.md`. Deviates from the original "no auth" rule but is scoped to `/api/admin/*` only: `X-Admin-Token` vs `ADMIN_TOKEN`, `hmac.compare_digest`, `ADMIN_ENABLED=false` ⇒ 404. Public REST/WS stay anonymous. Test tool, off in production. | requested by user |
 
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
@@ -264,4 +281,6 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P5.4+P5.5 (AsyncState loading/error/empty with retry, WS reconnect tests, accessibility) · ALL GREEN · merged to main · next P6.1
 2026-12-11 · Codex · P6.1-P6.6 (README, architecture.md, ia.md, scaling results, sustentacion.md, checklist §12) · ALL GREEN 146 api / 35 web · merged, tagged v1.0.0 · DONE
 2026-12-11 · Codex · feat(seed) daily schedule to 2027-02-28 + incremental seed · ALL GREEN 152 api (96.36% cov) / 35 web · merged to main · problems: naive-vs-aware datetime keys in SQLite made the seed re-insert; fixed with `_naive_utc` normalisation; fragile MAX_SEATS test derived from a fixed layout, now derives seats from the flight's real columns
+2026-12-11 · Codex · P7.0 baseline green (153 api / 35 web) + phase 7 pasted into GUIA + contracts merged + §13 deviation. Existing names to reuse: `UpdateFlightStatus`/`POST PATCH api/admin.py`, `RedisEventBroker.publish/publish_global`, `RedisSeatLockStore` (lock/release/book/active_locks/rebuild_booked), `BookingRepository.create(get_by_code/code_exists/booked_seats)`, `random_code()`, `GetOccupancy.compute_occupancy`, `BookedSetRebuilder`, `LockSweeper`, `api/deps.py` wiring, frontend `lib/api.ts` request(), `useSeatMap`/`useSeatActions`, `Seat`/`SeatMap`/`Stat`/`useFlightsLive`, `RealtimeEvent`, routes in `App.tsx`. Note: `admin.py` router prefix is already `/api/admin/flights`. · next P7.1
+2026-12-11 · Codex · P7.1 (ADMIN_ENABLED/ADMIN_TOKEN settings, `verify_admin_token` + `require_admin_token`, CORS header, .env.example/.env/compose) · ALL GREEN 167 tests 96.50% · next P7.2 · old tests calling the admin PATCH now send the token (new auth is correct, tests were outdated) · test helper `require_admin_token()` misused Depends defaults; switched to testing the pure policy `verify_admin_token`
 ```

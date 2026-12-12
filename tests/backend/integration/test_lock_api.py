@@ -61,7 +61,11 @@ async def test_lock_max_seats_is_422(api_client: AsyncClient, db_session: AsyncS
 
 async def test_lock_cancelled_flight_is_409(api_client: AsyncClient, db_session: AsyncSession) -> None:
     fid = await _flight_id(api_client, db_session)
-    await api_client.patch(f"/api/admin/flights/{fid}/status", json={"status": "CANCELLED"})
+    await api_client.patch(
+        f"/api/admin/flights/{fid}/status",
+        json={"status": "CANCELLED"},
+        headers={"X-Admin-Token": "admin-dev-token"},
+    )
     response = await api_client.post(f"/api/flights/{fid}/seats/1A/lock", headers=HEADERS_A)
     assert response.status_code == 409
     assert response.json()["code"] == "FLIGHT_NOT_BOOKABLE"
