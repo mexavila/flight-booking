@@ -91,3 +91,12 @@ class FakeSeatLockStore:
             entry = self._locks.get((flight_id, seat))
             if entry is None or entry[0] != session_id or entry[1] <= current:
                 raise LockExpired("El bloqueo del asiento expiró")
+
+    async def release_any(self, flight_id: str, seat: str) -> bool:
+        return self._locks.pop((flight_id, seat), None) is not None
+
+    async def clear_all_locks(self, flight_id: str) -> list[str]:
+        seats = sorted(seat for (fid, seat) in self._locks if fid == flight_id)
+        for seat in seats:
+            self._locks.pop((flight_id, seat), None)
+        return seats

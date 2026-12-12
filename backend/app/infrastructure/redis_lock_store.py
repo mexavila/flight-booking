@@ -166,3 +166,19 @@ class RedisSeatLockStore:
             owner = await self._redis.get(seat_key(flight_id, seat))
             if owner != session_id:
                 raise LockExpired("El bloqueo del asiento expiró")
+
+    async def release_any(self, flight_id: str, seat: str) -> bool:
+        """Admin: delete the lock without an owner check."""
+        deleted = int(await self._redis.delete(seat_key(flight_id, seat)))
+        await self._redis.zrem(locks_key(flight_id), seat)
+        return bool(deleted)
+
+    async def clear_all_locks(self, flight_id: str) -> list[str]:
+        """Admin reset: drop every seat key + the index, returning the cleared seats."""
+        seats: list[str] = list(await self._redis.zrange(locks_key(flight_id), 0, -1))
+        pipe = self._redis.pipeline()
+        for seat in seats:
+            pipe.delete(seat_key(flight_id, seat))
+        pipe.delete(locks_key(flight_id))
+        await pipe.execute()
+        return seats

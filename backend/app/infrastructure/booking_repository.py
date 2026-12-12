@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -27,6 +27,7 @@ class SqlBookingRepository:
         passenger: Passenger,
         total: int,
         created_at: datetime,
+        source: str = "web",
     ) -> Booking:
         booking = BookingModel(
             id=booking_id,
@@ -35,6 +36,7 @@ class SqlBookingRepository:
             passenger_name=passenger.name,
             passenger_email=passenger.email,
             total=total,
+            source=source,
             created_at=created_at,
         )
         self._session.add(booking)
@@ -88,3 +90,20 @@ class SqlBookingRepository:
 
     async def count_all(self) -> int:
         return int(await self._session.scalar(select(func.count()).select_from(BookingModel)) or 0)
+
+    async def delete_for_flight(self, flight_id: str) -> int:
+        """Delete the flight's booking_seats and bookings (admin reset). One transaction."""
+        booking_ids = list(
+            await self._session.scalars(
+                select(BookingModel.id).where(BookingModel.flight_id == flight_id)
+            )
+        )
+        await self._session.execute(
+            delete(BookingSeatModel).where(BookingSeatModel.flight_id == flight_id)
+        )
+        if booking_ids:
+            await self._session.execute(
+                delete(BookingModel).where(BookingModel.id.in_(booking_ids))
+            )
+        await self._session.commit()
+        return len(booking_ids)

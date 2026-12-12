@@ -73,3 +73,11 @@ class SeatLockStore(Protocol):
     async def assert_owned(self, flight_id: str, seats: list[str], session_id: str) -> None:
         """Raise LockExpired when any seat is no longer locked by this session."""
         ...
+
+    async def release_any(self, flight_id: str, seat: str) -> bool:
+        """Admin: release a seat regardless of owner. True when a lock was removed."""
+        ...
+
+    async def clear_all_locks(self, flight_id: str) -> list[str]:
+        """Admin reset: remove every lock/index entry of the flight. Returns the seats."""
+        ...

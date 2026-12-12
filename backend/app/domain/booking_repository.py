@@ -23,6 +23,7 @@ class BookingRepository(Protocol):
         passenger: Passenger,
         total: int,
         created_at: datetime,
+        source: str = "web",
     ) -> Booking:
         """Insert booking + seats atomically. Raises BookingConflict on duplicate seat."""
         ...
@@ -34,3 +35,7 @@ class BookingRepository(Protocol):
     async def booked_seats(self, flight_id: str) -> list[str]: ...
 
     async def count_all(self) -> int: ...
+
+    async def delete_for_flight(self, flight_id: str) -> int:
+        """Admin reset: delete the flight's bookings and seats. Returns bookings deleted."""
+        ...
