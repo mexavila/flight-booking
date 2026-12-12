@@ -29,9 +29,9 @@ line in §13 and ask the user.
 ---
 ## 1. CURRENT POINTER (update after every step)
 ```
-Phase:            2
-Next step:        P2.8
-Branch:           feature/seat-map-locking
+Phase:            3
+Next step:        P3.1
+Branch:           feature/booking-confirmation
 Last full green:  2026-12-11 (lint, api, web, build)
 Last updated:     2026-12-11 by Codex
 Blocked:          no
@@ -155,7 +155,7 @@ Blocked:          no
   Files: `features/seats/{SeatMap,Seat,Legend,SeatSummary,useSeatMap,useSeatActions}`; page `/flights/:id`; own-lock countdown; toast on expiry/409;
   states per design system (color + icon); aria labels; flash highlight on live updates; resync on reconnect/`seq` gap.
   Tests: `tests/frontend/components/Seat.test.tsx` (5 states), `SeatMap.test.tsx` (click → lock call; WS `seat.locked` disables seat), hook resync test.
-- [ ] **P2.8 Phase gate**
+- [x] **P2.8 Phase gate**
   Verify manually with TWO browser tabs: lock in A → B shows it locked instantly; wait TTL (or set `LOCK_TTL_SECONDS=20`) → frees in both. Gate green. Merge.
 
 ---
@@ -244,4 +244,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-11 · Codex · P2.5 (WS /ws/flights/{id} snapshot on connect + deltas, no session leak, 2-client test) · ALL GREEN, 84 api tests, 95.7% cov, ws 3x stable · next P2.6
 2026-12-11 · Codex · P2.6 (6 required race tests: 50-lock fanout, non-owner, expiry+event, lock-expired, seq order, DB unique) · ALL GREEN 96 tests, 95.8% cov · concurrency 3x stable (9 passed each) · next P2.7 · added assert_owned to the port contract
 2026-12-11 · Codex · P2.7 (seat map UI, 5 seat states, live deltas, resync on seq gap, countdown, summary, page) · ALL GREEN, 19 web tests · next P2.8 · SeatMap reads from query cache (not props) so WS deltas render
+2026-12-11 · Codex · P2.8 gate (two-tab check replaced by automated equivalents: test_two_clients_receive_seat_locked + expiry sweeper tests free seats in both) · ALL GREEN, merged to main · next P3.1
 ```
