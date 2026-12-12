@@ -127,4 +127,6 @@ export const api = {
   confirmBooking: (payload: ConfirmBookingPayload): Promise<BookingDto> =>
     request<BookingDto>("/api/bookings", { method: "POST", body: JSON.stringify(payload) }),
   getBooking: (code: string): Promise<BookingDto> => request<BookingDto>(`/api/bookings/${code}`),
+  getOccupancy: (flightId: string): Promise<OccupancyDto> =>
+    request<OccupancyDto>(`/api/flights/${flightId}/occupancy`),
 };
