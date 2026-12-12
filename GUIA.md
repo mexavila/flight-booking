@@ -30,9 +30,9 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            9
-Next step:        P9.2
+Next step:        P9.3
 Branch:           feature/checkout-validation
-Last full green:  2026-12-12 (lint, api 303 tests @ 94% cov, web 107 tests, build)
+Last full green:  2026-12-12 (lint, api 303 tests @ 94% cov, web 116 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
 ```
@@ -246,7 +246,7 @@ Blocked:          no
 > Source: `.agents/improvements/phase9-checkout-validation.md`. Client validation is for UX; the API enforces the same rules.
 - [x] **P9.0 Prepare** — green baseline; read the current `CheckoutForm`, booking DTOs and error handler; paste this phase into GUIA.md, merge contract additions, update §3 CVV rule (3–4), log §13, set pointer, note findings in §14.
 - [x] **P9.1 Pure validators & formatters** — `features/booking/validation.ts` + `format.ts` (no React): `sanitizeName/validateName`, `normalizeEmail/validateEmail`, `formatCardNumber/validateCard`, `formatExpiry(prev, next)/validateExpiry(value, now)`, `sanitizeCvv/validateCvv`. Tests (table-driven, `tests/frontend/features/booking/validation.test.ts`): names (`María José`, `O'Neil`, `Ana-Lucía` ok; `Juan2`, `J@ne`, `A` rejected/stripped); emails (valid, no `@`, no TLD, spaces, `a..b@x.co`); card (letters ignored, 17th digit ignored, paste `4111-1111-1111-1111`, 15 digits invalid); expiry (`5`→`05/`, `1226`→`12/26`, backspace over `/`, paste `12/2030` and `122030`, month `13`/`00` invalid, **with `now` = 2026-12-12: `12/26` valid, `11/26` invalid, `12/47` invalid**); CVV (letters ignored, 5th digit ignored, 2 digits invalid, 3 and 4 valid).
-- [ ] **P9.2 Input components** — `NameInput`, `EmailInput`, `CardNumberInput`, `ExpiryInput`, `CvvInput` on the existing `Input` primitive; caret preservation for card/expiry; attributes (`inputMode`, `autoComplete`, `maxLength` where useful, `aria-*`). Tests with `userEvent`: typing `4242abcd424242424242424242` → `4242 4242 4242 4242`; edit in the middle keeps the caret; backspace across a space; expiry flow; CVV masked.
+- [x] **P9.2 Input components** — `NameInput`, `EmailInput`, `CardNumberInput`, `ExpiryInput`, `CvvInput` on the existing `Input` primitive; caret preservation for card/expiry; attributes (`inputMode`, `autoComplete`, `maxLength` where useful, `aria-*`). Tests with `userEvent`: typing `4242abcd424242424242424242` → `4242 4242 4242 4242`; edit in the middle keeps the caret; backspace across a space; expiry flow; CVV masked.
 - [ ] **P9.3 Checkout integration** — wire components into `CheckoutForm`: touched/submit validation, error display, focus first invalid, normalized payload, map backend `422.fields` to inputs, keep 410/409/402 flows. Tests: submit with errors → no API call + first invalid focused + messages shown; valid submit → API called with the normalized payload (digits-only card, `MM/YY`, lowercase email); backend 422 fields appear under the right inputs; declined card `4000 0000 0000 0002` still shows the 402 message.
 - [ ] **P9.4 Backend mirror validation** — Pydantic validators with the same rules (name regex, email, 16 digits, expiry using the `Clock` port so tests control "now", CVV 3–4), normalization, `422 VALIDATION_ERROR` with `fields`; keep the mock payment decline rule; never log or persist card data. Tests: each rule (valid/invalid), expiry boundary (last day of month valid, next month rolls over), error shape, `caplog` and DB contain no card number/CVV, decline card still `402`.
 - [ ] **P9.5 Polish, regression, docs, gate** — a11y pass (labels, `aria-invalid`, tab order, focus), tokens-only styling, full checkout regression (seat → checkout → ticket, plus 410/409/402), README note "Validaciones del pago", ai-log entry. Full gate ALL GREEN → merge.
@@ -332,4 +332,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · Merge feature/cancelled-flight-ui -> main (98288fe) · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next user request · local merge; no push requested
 2026-12-12 · Copilot SDK · P9.0 baseline + phase/contract additions · ALL GREEN 303 api / 70 web, 94.10% coverage, build · next P9.1 · Existing names: `CheckoutValues.number` maps to canonical request `payment.card_number`; `ConfirmBooking` already uses injected `Clock`, while the DTO/error handler need matching server validation and field errors
 2026-12-12 · Copilot SDK · P9.1 pure checkout validators and formatters · ALL GREEN 303 api / 107 web, 94% coverage, build · next P9.2 · Shared exact Spanish field validation now backs the existing checkout validator; no new dependencies
+2026-12-12 · Copilot SDK · P9.2 checkout field inputs and caret handling · ALL GREEN 303 api / 116 web, 94% coverage, build · next P9.3 · Controlled inputs use the existing primitive; caret tests cover edits and deletion around grouping separators
 ```
