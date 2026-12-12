@@ -119,14 +119,15 @@ async def test_expiry_frees_seat_and_emits_expired_event(fake_redis) -> None:
 async def test_confirm_after_expiry_raises_lock_expired(fake_redis) -> None:
     """A booking that checks ownership after the TTL must fail with LOCK_EXPIRED."""
     store = RedisSeatLockStore(fake_redis, max_seats_per_session=4)
-    await store.lock(FLIGHT_ID, "1D", "sess", ttl_ms=20, now_ms=epoch_ms())
-    # Poll until the lock key has expired (no fixed sleep).
-    deadline = time.monotonic() + 2
+    await store.lock(FLIGHT_ID, "1D", "sess", ttl_ms=50, now_ms=epoch_ms())
+    # Poll until the Redis TTL key is truly gone (no fixed sleep).
+    deadline = time.monotonic() + 3
     while time.monotonic() < deadline:
-        owned = await store.locked_seats_by_session(FLIGHT_ID, "sess", epoch_ms())
-        if owned == []:
+        if not await fake_redis.exists(f"seat:{FLIGHT_ID}:1D"):
             break
         await asyncio.sleep(0.01)
+    else:
+        raise AssertionError("lock did not expire")
     with pytest.raises(LockExpired):
         await store.assert_owned(FLIGHT_ID, ["1D"], "sess")
 
