@@ -40,10 +40,21 @@ async def test_lock_invalid_seat_is_422(api_client: AsyncClient, db_session: Asy
 
 
 async def test_lock_max_seats_is_422(api_client: AsyncClient, db_session: AsyncSession) -> None:
-    fid = await _flight_id(api_client, db_session)
-    for seat in ["1A", "1B", "1C", "1D"]:
-        assert (await api_client.post(f"/api/flights/{fid}/seats/{seat}/lock", headers=HEADERS_A)).status_code == 200
-    response = await api_client.post(f"/api/flights/{fid}/seats/1E/lock", headers=HEADERS_A)
+    await seed_flights(db_session)
+    flights = (await api_client.get("/api/flights")).json()
+    # Pick a flight whose layout has at least 5 seats in the first row, and derive the
+    # seat ids from its real columns instead of assuming a fixed layout.
+    flight = next(f for f in flights if len(f["seat_cols"]) >= 5)
+    seats = [f"1{c}" for c in flight["seat_cols"][:5]]
+    for seat in seats[:4]:
+        assert (
+            await api_client.post(
+                f"/api/flights/{flight['id']}/seats/{seat}/lock", headers=HEADERS_A
+            )
+        ).status_code == 200
+    response = await api_client.post(
+        f"/api/flights/{flight['id']}/seats/{seats[4]}/lock", headers=HEADERS_A
+    )
     assert response.status_code == 422
     assert response.json()["code"] == "MAX_SEATS"
 

@@ -1,43 +1,118 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.models import FlightModel
-from app.infrastructure.seed import build_demo_flights, seed_flights
+from app.infrastructure.seed import SEED_END_DATE, build_demo_flights, seed_flights
+
+NOW = datetime(2026, 6, 1, tzinfo=UTC)
 
 
-def test_build_demo_flights_has_12_on_five_routes() -> None:
-    flights = build_demo_flights(datetime(2026, 6, 1, tzinfo=UTC))
-    assert len(flights) == 12
+async def _count(session: AsyncSession) -> int:
+    return int(await session.scalar(select(func.count()).select_from(FlightModel)) or 0)
+
+
+def test_schedule_covers_five_route_pairs() -> None:
+    flights = build_demo_flights(NOW)
     routes = {(f.origin, f.destination) for f in flights}
     assert routes == {
         ("BOG", "MDE"),
-        ("BOG", "CLO"),
-        ("BOG", "CTG"),
-        ("BOG", "MIA"),
-        ("MDE", "CTG"),
         ("MDE", "BOG"),
+        ("BOG", "CLO"),
+        ("CLO", "BOG"),
+        ("BOG", "CTG"),
         ("CTG", "BOG"),
+        ("BOG", "MIA"),
+        ("MIA", "BOG"),
+        ("MDE", "CTG"),
+        ("CTG", "MDE"),
     }
 
 
-def test_build_demo_flights_are_in_the_future() -> None:
-    now = datetime(2026, 6, 1, tzinfo=UTC)
-    flights = build_demo_flights(now)
-    assert all(f.departure_at > now for f in flights)
+def test_schedule_runs_through_february_2027() -> None:
+    flights = build_demo_flights(NOW)
+    last_departure = max(f.departure_at for f in flights)
+    assert last_departure.date() <= SEED_END_DATE
+    assert SEED_END_DATE == date(2027, 2, 28)
+    # The last week before the end date must be populated (not an early cut-off).
+    assert last_departure.date() > SEED_END_DATE.replace(day=21)
+
+
+def test_schedule_is_large_enough_to_be_useful() -> None:
+    flights = build_demo_flights(NOW)
+    assert len(flights) > 300
+
+
+def test_schedule_is_always_in_the_future() -> None:
+    flights = build_demo_flights(NOW)
+    assert all(f.departure_at > NOW for f in flights)
+
+
+def test_schedule_covers_every_month_until_the_end() -> None:
+    flights = build_demo_flights(NOW)
+    months = {(f.departure_at.year, f.departure_at.month) for f in flights}
+    # Jun 2026 .. Feb 2027 inclusive.
+    expected = {(2026, 6), (2026, 7), (2026, 8), (2026, 9), (2026, 10), (2026, 11), (2026, 12)}
+    expected |= {(2027, 1), (2027, 2)}
+    assert expected <= months
+
+
+def test_schedule_has_unique_natural_keys() -> None:
+    flights = build_demo_flights(NOW)
+    keys = {(f.origin, f.destination, f.departure_at) for f in flights}
+    assert len(keys) == len(flights)
+
+
+def test_schedule_layout_mix() -> None:
+    flights = build_demo_flights(NOW)
+    layouts = {(f.seat_rows, f.seat_cols) for f in flights}
+    assert (30, "ABCDEF") in layouts
+    assert (20, "ABCD") in layouts
 
 
 async def test_seed_inserts_flights_when_empty(db_session: AsyncSession) -> None:
-    inserted = await seed_flights(db_session)
-    assert inserted == 12
-    count = await db_session.scalar(select(func.count()).select_from(FlightModel))
-    assert count == 12
+    inserted = await seed_flights(db_session, now=NOW)
+    expected = len(build_demo_flights(NOW))
+    assert inserted == expected
+    assert await _count(db_session) == expected
 
 
 async def test_seed_is_idempotent(db_session: AsyncSession) -> None:
-    await seed_flights(db_session)
-    second = await seed_flights(db_session)
+    await seed_flights(db_session, now=NOW)
+    first = await _count(db_session)
+    second = await seed_flights(db_session, now=NOW)
     assert second == 0
-    count = await db_session.scalar(select(func.count()).select_from(FlightModel))
-    assert count == 12
+    assert await _count(db_session) == first
+
+
+async def test_seed_is_incremental_for_existing_data(db_session: AsyncSession) -> None:
+    """A database seeded with an older (small) schedule picks up the new flights."""
+    legacy = FlightModel(
+        id="legacy-1",
+        origin="BOG",
+        destination="MDE",
+        departure_at=datetime(2026, 6, 2, 6, 0, tzinfo=UTC),
+        price=189000,
+        status="SCHEDULED",
+        seat_rows=30,
+        seat_cols="ABCDEF",
+    )
+    db_session.add(legacy)
+    await db_session.commit()
+
+    inserted = await seed_flights(db_session, now=NOW)
+    assert inserted > 0
+    # The pre-existing flight is untouched (same id, no duplicate row for that key).
+    kept = await db_session.get(FlightModel, "legacy-1")
+    assert kept is not None
+    same_key = await db_session.scalar(
+        select(func.count())
+        .select_from(FlightModel)
+        .where(
+            FlightModel.origin == "BOG",
+            FlightModel.destination == "MDE",
+            FlightModel.departure_at == legacy.departure_at,
+        )
+    )
+    assert same_key == 1
