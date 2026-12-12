@@ -23,7 +23,8 @@ async def _flight_id(api_client: AsyncClient, db_session: AsyncSession) -> str:
     from app.infrastructure.seed import seed_flights
 
     await seed_flights(db_session)
-    return (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    return next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
 
 
 async def test_delay_persists_and_is_returned(

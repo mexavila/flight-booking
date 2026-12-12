@@ -36,7 +36,8 @@ async def test_lock_endpoint_returns_429_when_limited(
     api_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await seed_flights(db_session)
-    fid = (await api_client.get("/api/flights")).json()[0]["id"]
+    flights = (await api_client.get("/api/flights")).json()
+    fid = next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
     headers = {"X-Session-Id": "hammer"}
     # The limiter allows 30/min; a 31st lock attempt within the window is rate limited.
     responses = [

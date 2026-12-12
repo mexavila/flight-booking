@@ -1,8 +1,9 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.domain.flights import FlightStatus
 from app.domain.time import to_bogota
 from app.infrastructure.models import FlightModel
 from app.infrastructure.seed import SEED_END_DATE, build_demo_flights, seed_flights
@@ -86,7 +87,7 @@ def test_schedule_layout_mix() -> None:
 
 async def test_seed_inserts_flights_when_empty(db_session: AsyncSession) -> None:
     inserted = await seed_flights(db_session, now=NOW)
-    expected = len(build_demo_flights(NOW))
+    expected = len(build_demo_flights(NOW)) + 3
     assert inserted == expected
     assert await _count(db_session) == expected
 
@@ -141,3 +142,59 @@ async def test_seed_is_incremental_for_existing_data(db_session: AsyncSession) -
         )
     )
     assert same_key == 1
+
+
+async def test_seed_includes_departed_today_and_soon_demo_flights(
+    db_session: AsyncSession,
+) -> None:
+    now = datetime(2026, 6, 1, 18, 0, tzinfo=UTC)
+    await seed_flights(db_session, now=now)
+    rows = await db_session.scalars(
+        select(FlightModel).where(
+            FlightModel.id.in_(["DEMO-PAST", "DEMO-SOON-2", "DEMO-SOON-5"])
+        )
+    )
+    demos = {flight.id: flight for flight in rows}
+
+    assert demos["DEMO-PAST"].status == FlightStatus.SCHEDULED.value
+    assert demos["DEMO-PAST"].departure_at < now
+    assert to_bogota(demos["DEMO-PAST"].departure_at).date() == to_bogota(now).date()
+    assert demos["DEMO-PAST"].to_domain().is_departed(now)
+    assert demos["DEMO-SOON-2"].departure_at == now + timedelta(minutes=2)
+    assert demos["DEMO-SOON-5"].departure_at == now + timedelta(minutes=5)
+    assert demos["DEMO-SOON-2"].status == FlightStatus.SCHEDULED.value
+    assert demos["DEMO-SOON-5"].status == FlightStatus.SCHEDULED.value
+
+    all_flights = list(await db_session.scalars(select(FlightModel)))
+    assert any(
+        f.status == FlightStatus.SCHEDULED.value
+        and to_bogota(f.departure_at).date() == to_bogota(now).date()
+        and f.departure_at > now
+        and not f.id.startswith("DEMO-")
+        for f in all_flights
+    )
+    assert any(
+        f.status == FlightStatus.SCHEDULED.value
+        and to_bogota(f.departure_at).date() > to_bogota(now).date()
+        for f in all_flights
+    )
+
+
+async def test_seed_refreshes_demo_soon_times_without_duplicate_rows(
+    db_session: AsyncSession,
+) -> None:
+    first_now = datetime(2026, 6, 1, 18, 0, tzinfo=UTC)
+    second_now = first_now + timedelta(days=1)
+
+    await seed_flights(db_session, now=first_now)
+    await seed_flights(db_session, now=second_now)
+
+    for flight_id, minutes in (("DEMO-SOON-2", 2), ("DEMO-SOON-5", 5)):
+        flight = await db_session.get(FlightModel, flight_id)
+        assert flight is not None
+        assert flight.departure_at == second_now + timedelta(minutes=minutes)
+    assert await db_session.scalar(
+        select(func.count())
+        .select_from(FlightModel)
+        .where(FlightModel.id.in_(["DEMO-SOON-2", "DEMO-SOON-5"]))
+    ) == 2

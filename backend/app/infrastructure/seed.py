@@ -73,10 +73,7 @@ def build_demo_flights(
     now: datetime | None = None, end_date: date | None = None
 ) -> list[FlightModel]:
     """Generate the schedule from `now` (exclusive lower bound) up to `end_date` inclusive."""
-    current = now or datetime.now(UTC)
-    if current.tzinfo is None or current.utcoffset() is None:
-        raise ValueError("now must be timezone-aware")
-    current = current.astimezone(UTC)
+    current = _as_utc(now)
     start = bogota_today(current)
     end = end_date or SEED_END_DATE
     flights: list[FlightModel] = []
@@ -101,14 +98,53 @@ def build_demo_flights(
     return flights
 
 
+def _build_departure_demo_flights(now: datetime) -> list[FlightModel]:
+    today = bogota_today(now)
+    departed_at = datetime.combine(today, time(hour=6), tzinfo=BOGOTA).astimezone(UTC)
+    if departed_at >= now:
+        departed_at -= timedelta(days=1)
+    return [
+        FlightModel(
+            id="DEMO-PAST",
+            origin="BOG",
+            destination="MDE",
+            departure_at=departed_at,
+            price=189000,
+            status=FlightStatus.SCHEDULED.value,
+            seat_rows=2,
+            seat_cols="AB",
+        ),
+        FlightModel(
+            id="DEMO-SOON-2",
+            origin="BOG",
+            destination="MDE",
+            departure_at=now + timedelta(minutes=2),
+            price=189000,
+            status=FlightStatus.SCHEDULED.value,
+            seat_rows=2,
+            seat_cols="AB",
+        ),
+        FlightModel(
+            id="DEMO-SOON-5",
+            origin="BOG",
+            destination="MDE",
+            departure_at=now + timedelta(minutes=5),
+            price=189000,
+            status=FlightStatus.SCHEDULED.value,
+            seat_rows=2,
+            seat_cols="AB",
+        ),
+    ]
+
+
 async def seed_flights(session: AsyncSession, now: datetime | None = None) -> int:
     """Insert missing demo flights; returns how many were added (incremental + idempotent).
 
     `now` is injectable so the result is deterministic in tests.
     """
-    candidates = build_demo_flights(now)
-    if not candidates:
-        return 0
+    current = _as_utc(now)
+    candidates = build_demo_flights(current)
+    demo_flights = _build_departure_demo_flights(current)
     existing = await session.execute(
         select(FlightModel.origin, FlightModel.destination, FlightModel.departure_at)
     )
@@ -122,11 +158,52 @@ async def seed_flights(session: AsyncSession, now: datetime | None = None) -> in
         for f in candidates
         if (f.origin, f.destination, _naive_utc(f.departure_at)) not in present
     ]
-    if not missing:
-        return 0
-    session.add_all(missing)
-    await session.commit()
-    return len(missing)
+    if missing:
+        session.add_all(missing)
+
+    demo_rows = await session.scalars(
+        select(FlightModel).where(FlightModel.id.in_([f.id for f in demo_flights]))
+    )
+    existing_demos = {flight.id: flight for flight in demo_rows}
+    added_demos = 0
+    demos_changed = False
+    for demo in demo_flights:
+        existing_demo = existing_demos.get(demo.id)
+        if existing_demo is None:
+            session.add(demo)
+            added_demos += 1
+            continue
+        demos_changed |= any(
+            (
+                existing_demo.origin != demo.origin,
+                existing_demo.destination != demo.destination,
+                existing_demo.departure_at != demo.departure_at,
+                existing_demo.price != demo.price,
+                existing_demo.status != demo.status,
+                existing_demo.seat_rows != demo.seat_rows,
+                existing_demo.seat_cols != demo.seat_cols,
+                existing_demo.delay_minutes != 0,
+            )
+        )
+        existing_demo.origin = demo.origin
+        existing_demo.destination = demo.destination
+        existing_demo.departure_at = demo.departure_at
+        existing_demo.price = demo.price
+        existing_demo.status = demo.status
+        existing_demo.seat_rows = demo.seat_rows
+        existing_demo.seat_cols = demo.seat_cols
+        existing_demo.delay_minutes = 0
+
+    if missing or added_demos or demos_changed:
+        await session.commit()
+    return len(missing) + added_demos
+
+
+def _as_utc(value: datetime | None) -> datetime:
+    current = value or datetime.now(UTC)
+    if current.tzinfo is None or current.utcoffset() is None:
+        raise ValueError("now must be timezone-aware")
+    return current.astimezone(UTC)
 
 
 def _naive_utc(value: datetime) -> datetime:

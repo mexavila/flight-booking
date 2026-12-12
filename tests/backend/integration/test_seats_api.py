@@ -12,7 +12,7 @@ from app.infrastructure.seed import seed_flights
 async def test_seat_map_returns_full_snapshot(api_client: AsyncClient, db_session: AsyncSession) -> None:
     await seed_flights(db_session)
     flights = (await api_client.get("/api/flights")).json()
-    fid = flights[0]["id"]
+    fid = next(f["id"] for f in flights if not f["id"].startswith("DEMO-"))
     response = await api_client.get(f"/api/flights/{fid}/seats")
     assert response.status_code == 200
     body = response.json()
@@ -32,7 +32,8 @@ async def test_lock_after_departure_is_409_and_lazily_flips_status(
     api_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await seed_flights(db_session)
-    flight = (await api_client.get("/api/flights")).json()[0]
+    flights = (await api_client.get("/api/flights")).json()
+    flight = next(f for f in flights if not f["id"].startswith("DEMO-"))
     model = await db_session.get(FlightModel, flight["id"])
     assert model is not None
     model.departure_at = datetime.now(UTC) - timedelta(seconds=1)
@@ -52,7 +53,8 @@ async def test_release_after_departure_is_204(
     api_client: AsyncClient, db_session: AsyncSession
 ) -> None:
     await seed_flights(db_session)
-    flight = (await api_client.get("/api/flights")).json()[0]
+    flights = (await api_client.get("/api/flights")).json()
+    flight = next(f for f in flights if not f["id"].startswith("DEMO-"))
     headers = {"X-Session-Id": "sess-a"}
     lock = await api_client.post(f"/api/flights/{flight['id']}/seats/1A/lock", headers=headers)
     assert lock.status_code == 200
