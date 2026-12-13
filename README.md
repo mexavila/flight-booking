@@ -16,7 +16,6 @@ Documentación:
 | [`docs/architecture.md`](docs/architecture.md) | Arquitectura, decisiones y trade-offs |
 | [`docs/ia.md`](docs/ia.md) | Uso de IA: herramientas, prompts y correcciones |
 | [`docs/scaling.md`](docs/scaling.md) | Escalamiento y **resultados de la prueba de carga** |
-| [`docs/sustentacion.md`](docs/sustentacion.md) | Guion para la defensa de 30 minutos |
 
 ---
 
