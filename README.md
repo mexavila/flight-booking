@@ -200,6 +200,6 @@ docs/             architecture · ia · scaling · sustentacion
   `X-Session-Id`. El panel de pruebas es la excepción: solo sus endpoints exigen `X-Admin-Token`; no
   sustituye autenticación de producción y debe deshabilitarse con `ADMIN_ENABLED=false`.
 - **Bloqueo temporal de 7 min**, máximo **4 asientos** por sesión. Hacer clic en tu propio asiento lo libera.
-- **Pago simulado**: se aprueba cualquier tarjeta de 16 dígitos con vencimiento futuro y CVV de 3 dígitos;
+- **Pago simulado**: se aprueba cualquier tarjeta de 16 dígitos con vencimiento futuro y CVV de 3 o 4 dígitos;
   la tarjeta `4000 0000 0000 0002` simula un **rechazo**.
 - Precios en **COP** (enteros), formateados con `Intl.NumberFormat("es-CO")`.
