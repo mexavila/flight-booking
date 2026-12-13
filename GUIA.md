@@ -31,7 +31,7 @@ line in §13 and ask the user.
 ```
 Phase:            9
 Next step:        Phase 9 complete
-Branch:           feature/checkout-validation
+Branch:           main
 Last full green:  2026-12-12 (lint, api 335 tests @ 94% cov, web 121 tests, build)
 Last updated:     2026-12-12 by Copilot
 Blocked:          no
@@ -336,4 +336,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P9.3 checkout validation and API error integration · ALL GREEN 303 api / 119 web, 94% coverage, build · next P9.4 · Validates on blur/submit, focuses first invalid field, sends normalized card_number payload, and maps 422.fields without changing 409/410/402 handling
 2026-12-12 · Copilot SDK · P9.4 backend mirror validation and 422 fields · ALL GREEN 335 api / 119 web, 94% coverage, build · next P9.5 · Canonical card_number DTO, normalized passenger/payment data, Clock-based Bogotá expiry rules, and tests confirming payment data is not logged or persisted
 2026-12-12 · Copilot SDK · P9.5 checkout accessibility, regressions, docs, and gate · ALL GREEN 335 api / 121 web, 94% coverage, build · next phase/merge decision · Added tab-order and 409 regressions plus Spanish README manual test; P9.0–P9.5 committed individually on feature/checkout-validation
+2026-12-12 · Copilot SDK · Merge feature/checkout-validation -> main (2fbfaef) · ALL GREEN 335 api / 121 web, 94% coverage, build · next user request · Local fast-forward merge; full gate rerun on main
 ```
