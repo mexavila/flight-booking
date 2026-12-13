@@ -87,7 +87,7 @@ make load                        # prueba de carga con Locust (requiere el stack
 ```
 
 Las pruebas de backend usan **SQLite en memoria + fakeredis**, por eso no necesitan Docker.
-Último gate completo: **lint OK · 303 pruebas de API (94,10 % de cobertura) · 69 pruebas web · build OK**.
+Último gate completo: **lint OK · API OK · web OK · build OK**.
 
 ---
 
