@@ -7,8 +7,8 @@ qué se corrigió y qué aportó valor real.
 
 | Herramienta | Rol |
 |---|---|
-| **Codex (agente CLI, GPT-5-class)** | Ejecución autónoma de todas las fases de `GUIA.md`: scaffolding, backend, frontend, pruebas, docs. |
-| **Copilot SDK en VS Code (modelo/versión no expuestos en esta sesión)** | Reanudación de P7.11: revisión del estado, actualización documental y gate completo. |
+| **Codex (agente CLI, GPT-5-class)(DeepSeek V4.1 Flash)** | Ejecución autónoma de todas las fases de `GUIA.md`: scaffolding, backend, frontend, pruebas, docs. |
+| **Copilot SDK en VS Code (GPT-6 Luna)** | Reanudación de P7.11: revisión del estado, actualización documental y gate completo. |
 | **Vitest + React Testing Library** | Generación de pruebas de componentes y hooks (verificación de la salida de IA). |
 | **pytest + httpx + fakeredis + locust** | Pruebas de API, WebSocket, concurrencia y carga. |
 
