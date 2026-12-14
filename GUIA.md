@@ -30,10 +30,10 @@ line in §13 and ask the user.
 ## 1. CURRENT POINTER (update after every step)
 ```
 Phase:            9
-Next step:        Phase 9 complete
-Branch:           main
-Last full green:  2026-12-12 (lint, api 335 tests @ 94% cov, web 121 tests, build)
-Last updated:     2026-12-12 by Copilot
+Next step:        user requests / hotfixes
+Branch:           feature/cors-local-origins
+Last full green:  2026-12-14 (lint, api 344 tests, web 121 tests, build)
+Last updated:     2026-12-14 by Copilot
 Blocked:          no
 ```
 
@@ -272,6 +272,7 @@ Blocked:          no
 | 2026-12-11 | Phase 7 (P7.1+) | **Admin token auth** added, requested by the user via `.agents/improvements/phase7-admin-panel.md`. Deviates from the original "no auth" rule but is scoped to `/api/admin/*` only: `X-Admin-Token` vs `ADMIN_TOKEN`, `hmac.compare_digest`, `ADMIN_ENABLED=false` ⇒ 404. Public REST/WS stay anonymous. Test tool, off in production. | requested by user |
 | 2026-12-12 | Phase 8 (P8.1+) | Added automatic `DEPARTED` status and Bogotá-time departure rules, requested by the user; added `tzdata` for `ZoneInfo` support on Windows. Public status set and booking policy expand, with CAS-protected transition. | requested by user |
 | 2026-12-12 | Phase 9 (P9.0+) | Add accessible client masks and matching server-side validation to checkout; CVV range becomes 3–4 digits and invalid booking payloads expose stable field errors. | requested by user |
+| 2026-12-14 | Hotfix (CORS) | "Flights do not load": the SPA opened from `http://127.0.0.1:5173` (or a LAN address) had every API call blocked because `CORS_ORIGINS` held one exact origin. Added a default `127.0.0.1:5173` entry plus a loopback-only `allow_origin_regex` (`localhost`, `127.0.0.1`, `[::1]`, any port). LAN IPs still need an explicit `CORS_ORIGINS` entry. No contract/behaviour change for public clients. | user reported the bug |
 
 ## 14. Session log (append only, newest last)
 Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · problems`
@@ -337,4 +338,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P9.4 backend mirror validation and 422 fields · ALL GREEN 335 api / 119 web, 94% coverage, build · next P9.5 · Canonical card_number DTO, normalized passenger/payment data, Clock-based Bogotá expiry rules, and tests confirming payment data is not logged or persisted
 2026-12-12 · Copilot SDK · P9.5 checkout accessibility, regressions, docs, and gate · ALL GREEN 335 api / 121 web, 94% coverage, build · next phase/merge decision · Added tab-order and 409 regressions plus Spanish README manual test; P9.0–P9.5 committed individually on feature/checkout-validation
 2026-12-12 · Copilot SDK · Merge feature/checkout-validation -> main (2fbfaef) · ALL GREEN 335 api / 121 web, 94% coverage, build · next user request · Local fast-forward merge; full gate rerun on main
+2026-12-14 · Copilot SDK · Hotfix CORS (loopback regex + 127.0.0.1 default in Settings/.env.example/compose) with `tests/backend/unit/test_cors_config.py` and `tests/backend/integration/test_cors.py` · ALL GREEN 344 api / 121 web, build · Browser check on `http://127.0.0.1:5173`: 549 flight links, no CORS error; evil.example.com still 400 · next user request · A GET integration test must override `get_session`, otherwise it hits the real Postgres pool and fails with "Event loop is closed"; the `cors`-only run shows a coverage FAIL because it is a subset, not a test failure
 ```
