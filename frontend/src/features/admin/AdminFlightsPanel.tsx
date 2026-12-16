@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
 import { Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toast";
 import { useFlights } from "@/features/flights/useFlights";
 import { useFlightsLive } from "@/features/flights/useFlightsLive";
+import { api } from "@/lib/api";
 import { adminApi } from "@/lib/adminApi";
 import { formatDate, formatTime } from "@/lib/format";
 import type { Flight } from "@/lib/api";
@@ -22,8 +24,16 @@ const TONE: Record<Flight["status"], "success" | "warning" | "danger" | "neutral
 
 export function AdminFlightsPanel() {
   const { notify } = useToast();
-  const query = useFlights({});
-  useFlightsLive({});
+  const [page, setPage] = useState(1);
+  const [showHistory, setShowHistory] = useState(false);
+  const activeParams = showHistory ? { includeDeparted: true } : {};
+  const query = useFlights(activeParams);
+  const history = useQuery({
+    queryKey: ["admin-flight-history", page],
+    queryFn: () => api.historyFlights({}, page),
+    enabled: showHistory,
+  });
+  useFlightsLive(activeParams);
   const [busy, setBusy] = useState<string | null>(null);
   const [delays, setDelays] = useState<Record<string, string>>({});
 
@@ -56,14 +66,24 @@ export function AdminFlightsPanel() {
     }
   };
 
-  if (query.isLoading) return <Skeleton className="h-64" />;
-  if (query.isError) return <p className="text-danger">No se pudieron cargar los vuelos.</p>;
+  const isLoading = showHistory ? history.isLoading : query.isLoading;
+  const isError = showHistory ? history.isError : query.isError;
+  if (isLoading) return <Skeleton className="h-64" />;
+  if (isError) return <p className="text-danger">No se pudieron cargar los vuelos.</p>;
 
-  const flights = query.data ?? [];
+  const flights = showHistory ? history.data?.items ?? [] : query.data ?? [];
+  const total = showHistory ? history.data?.total ?? 0 : flights.length;
 
   return (
     <div className="flex flex-col gap-3">
-      <h1 className="text-xl font-semibold text-brand-900">Vuelos ({flights.length})</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold text-brand-900">
+          {showHistory ? "Vuelos antiguos" : "Vuelos"} ({total})
+        </h1>
+        <Button type="button" variant="secondary" onClick={() => { setShowHistory((value) => !value); setPage(1); }}>
+          {showHistory ? "Ver vuelos activos" : "Ver vuelos antiguos"}
+        </Button>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -146,6 +166,13 @@ export function AdminFlightsPanel() {
           </tbody>
         </table>
       </div>
+      {showHistory && history.data && history.data.total_pages > 0 ? (
+        <nav className="flex items-center justify-center gap-3" aria-label="Paginación de vuelos antiguos">
+          <Button size="sm" variant="ghost" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</Button>
+          <span className="text-sm text-text-muted">Página {page} de {history.data.total_pages}</span>
+          <Button size="sm" variant="ghost" disabled={page >= history.data.total_pages} onClick={() => setPage((value) => value + 1)}>Siguiente</Button>
+        </nav>
+      ) : null}
       <p className="text-sm text-text-muted">
         Los cambios llegan a la lista pública y al mapa en tiempo real; no hace falta recargar.
       </p>

@@ -48,6 +48,14 @@ class FlightDTO(BaseModel):
         )
 
 
+class PaginatedFlightsDTO(BaseModel):
+    items: list[FlightDTO]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
+
+
 class ErrorBody(BaseModel):
     code: str
     message: str

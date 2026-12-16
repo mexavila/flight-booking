@@ -10,8 +10,21 @@ from app.domain.flights import Flight, FlightStatus
 
 class FlightRepository(Protocol):
     async def search(
-        self, origin: str | None, destination: str | None, day: date | None
+        self,
+        origin: str | None,
+        destination: str | None,
+        day: date | None,
+        include_departed: bool = False,
     ) -> list[Flight]: ...
+
+    async def search_history(
+        self,
+        origin: str | None,
+        destination: str | None,
+        day: date | None,
+        offset: int,
+        limit: int,
+    ) -> tuple[list[Flight], int]: ...
 
     async def get(self, flight_id: str) -> Flight | None: ...
 

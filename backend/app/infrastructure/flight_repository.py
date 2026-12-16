@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,8 +18,39 @@ class SqlFlightRepository:
         self._session = session
 
     async def search(
-        self, origin: str | None, destination: str | None, day: date | None
+        self,
+        origin: str | None,
+        destination: str | None,
+        day: date | None,
+        include_departed: bool = False,
     ) -> list[Flight]:
+        stmt = self._filtered_statement(origin, destination, day, include_departed)
+        stmt = stmt.order_by(FlightModel.departure_at)
+        result = await self._session.scalars(stmt)
+        return [row.to_domain() for row in result]
+
+    async def search_history(
+        self,
+        origin: str | None,
+        destination: str | None,
+        day: date | None,
+        offset: int,
+        limit: int,
+    ) -> tuple[list[Flight], int]:
+        from sqlalchemy import func
+
+        stmt = self._filtered_statement(origin, destination, day, include_departed=True)
+        stmt = stmt.where(FlightModel.status == FlightStatus.DEPARTED.value)
+        count_stmt = select(func.count()).select_from(stmt.subquery())
+        total = int((await self._session.scalar(count_stmt)) or 0)
+        page_stmt = stmt.order_by(FlightModel.departure_at.desc()).offset(offset).limit(limit)
+        rows = await self._session.scalars(page_stmt)
+        return [row.to_domain() for row in rows], total
+
+    @staticmethod
+    def _filtered_statement(
+        origin: str | None, destination: str | None, day: date | None, include_departed: bool
+    ) -> Any:
         stmt = select(FlightModel)
         if origin:
             stmt = stmt.where(FlightModel.origin == origin)
@@ -27,9 +59,9 @@ class SqlFlightRepository:
         if day:
             start, end = bogota_day_range(day)
             stmt = stmt.where(FlightModel.departure_at >= start, FlightModel.departure_at < end)
-        stmt = stmt.order_by(FlightModel.departure_at)
-        result = await self._session.scalars(stmt)
-        return [row.to_domain() for row in result]
+        if not include_departed:
+            stmt = stmt.where(FlightModel.status != FlightStatus.DEPARTED.value)
+        return stmt
 
     async def get(self, flight_id: str) -> Flight | None:
         row = await self._session.get(FlightModel, flight_id, populate_existing=True)

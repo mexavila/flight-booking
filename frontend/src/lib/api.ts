@@ -78,6 +78,15 @@ export interface SearchParams {
   origin?: string;
   destination?: string;
   date?: string;
+  includeDeparted?: boolean;
+}
+
+export interface PaginatedFlights {
+  items: Flight[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 }
 
 export type SeatState = "AVAILABLE" | "LOCKED" | "BOOKED";
@@ -120,8 +129,16 @@ export const api = {
     if (params.origin) query.set("origin", params.origin);
     if (params.destination) query.set("destination", params.destination);
     if (params.date) query.set("date", params.date);
+    if (params.includeDeparted) query.set("include_departed", "true");
     const qs = query.toString();
     return request<Flight[]>(`/api/flights${qs ? `?${qs}` : ""}`);
+  },
+  historyFlights: (params: SearchParams, page: number, pageSize = 20): Promise<PaginatedFlights> => {
+    const query = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+    if (params.origin) query.set("origin", params.origin);
+    if (params.destination) query.set("destination", params.destination);
+    if (params.date) query.set("date", params.date);
+    return request<PaginatedFlights>(`/api/flights/history?${query.toString()}`);
   },
   getFlight: (id: string): Promise<Flight> => request<Flight>(`/api/flights/${id}`),
   getSeats: (flightId: string): Promise<SeatMapDto> =>
