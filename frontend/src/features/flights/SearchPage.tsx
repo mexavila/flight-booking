@@ -3,12 +3,13 @@ import { SearchForm } from "@/features/flights/SearchForm";
 import { FlightList } from "@/features/flights/FlightList";
 import { useFlights } from "@/features/flights/useFlights";
 import { useFlightsLive } from "@/features/flights/useFlightsLive";
+import { defaultSearchParams } from "@/features/flights/searchDefaults";
 import { useConnection } from "@/lib/connection";
 import type { SearchParams } from "@/lib/api";
 import { useState } from "react";
 
 export function SearchPage() {
-  const [params, setParams] = useState<SearchParams>({});
+  const [params, setParams] = useState<SearchParams>(() => defaultSearchParams());
   const query = useFlights(params);
   const { status } = useFlightsLive(params);
   const { setStatus } = useConnection();

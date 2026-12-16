@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/Button";
 import { Input, Select } from "@/components/Input";
 import type { SearchParams } from "@/lib/api";
-import { bogotaToday } from "@/lib/format";
+import { defaultSearchParams } from "@/features/flights/searchDefaults";
 
 const AIRPORTS = [
   { value: "", label: "Cualquiera" },
@@ -14,9 +14,10 @@ const AIRPORTS = [
 ];
 
 export function SearchForm({ onSearch }: { onSearch: (params: SearchParams) => void }) {
-  const [origin, setOrigin] = useState("BOG");
+  const defaults = defaultSearchParams();
+  const [origin, setOrigin] = useState(defaults.origin ?? "");
   const [destination, setDestination] = useState("");
-  const [date, setDate] = useState(() => bogotaToday());
+  const [date, setDate] = useState(defaults.date ?? "");
 
   return (
     <form
