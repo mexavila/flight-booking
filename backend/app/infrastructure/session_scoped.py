@@ -31,6 +31,19 @@ class SessionScopedFlights:
         async with self._factory() as session:
             return await SqlFlightRepository(session).search(*args)
 
+    async def search_history(
+        self,
+        origin: str | None,
+        destination: str | None,
+        day: Any,
+        offset: int,
+        limit: int,
+    ) -> tuple[list[Flight], int]:
+        async with self._factory() as session:
+            return await SqlFlightRepository(session).search_history(
+                origin, destination, day, offset, limit
+            )
+
     async def departure_candidates(self, now: datetime) -> list[Flight]:
         async with self._factory() as session:
             return await SqlFlightRepository(session).departure_candidates(now)

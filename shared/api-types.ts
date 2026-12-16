@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/flights/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search History */
+        get: operations["search_history_api_flights_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/flights/{flight_id}": {
         parameters: {
             query?: never;
@@ -446,6 +463,19 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** PaginatedFlightsDTO */
+        PaginatedFlightsDTO: {
+            /** Items */
+            items: components["schemas"]["FlightDTO"][];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total Pages */
+            total_pages: number;
+        };
         /** PassengerIn */
         PassengerIn: {
             /** Name */
@@ -585,6 +615,7 @@ export interface operations {
                 origin?: string | null;
                 destination?: string | null;
                 date?: string | null;
+                include_departed?: boolean;
             };
             header?: never;
             path?: never;
@@ -599,6 +630,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FlightDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_history_api_flights_history_get: {
+        parameters: {
+            query?: {
+                origin?: string | null;
+                destination?: string | null;
+                date?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedFlightsDTO"];
                 };
             };
             /** @description Validation Error */

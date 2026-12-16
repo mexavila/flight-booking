@@ -7,7 +7,8 @@ User-facing dates and times use `America/Bogota` (UTC-5).
 ## REST
 | Method & path | Purpose | Success | Errors |
 |---|---|---|---|
-| `GET /api/flights?origin=&destination=&date=` | Search flights; omitted filters return the full catalog (the public web form sends origin `BOG` and today's Bogotá date on entry), and a date selects its Bogotá calendar-day interval converted to UTC | 200 list | 422 |
+| `GET /api/flights?origin=&destination=&date=&include_departed=` | Search current flights; departed flights are excluded by default, and `include_departed=true` is available for administrative views | 200 list | 422 |
+| `GET /api/flights/history?origin=&destination=&date=&page=&page_size=` | Paginated historical flights (`DEPARTED` only); default page size 20, maximum 100 | 200 `{items,total,page,page_size,total_pages}` | 422 |
 | `GET /api/flights/{id}` | Flight detail | 200 | 404 |
 | `GET /api/flights/{id}/seats` | Seat map snapshot + `seq` | 200 | 404 |
 | `POST /api/flights/{id}/seats/{seat}/lock` | Lock seat (TTL) | 200 `{expires_at}` | 409 `SEAT_LOCKED`/`SEAT_BOOKED`/`FLIGHT_DEPARTED`, 422 `MAX_SEATS` |
