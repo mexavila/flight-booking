@@ -33,7 +33,7 @@ Phase:            9
 Next step:        user requests / hotfixes
 Branch:           feature/cors-local-origins
 Last full green:  2026-12-14 (lint, api 344 tests, web 121 tests, build)
-Last updated:     2026-12-14 by Copilot
+Last updated:     2026-12-16 by OpenCode
 Blocked:          no
 ```
 
@@ -339,4 +339,5 @@ Format: `YYYY-MM-DD · tool/model · steps worked · result · next step · prob
 2026-12-12 · Copilot SDK · P9.5 checkout accessibility, regressions, docs, and gate · ALL GREEN 335 api / 121 web, 94% coverage, build · next phase/merge decision · Added tab-order and 409 regressions plus Spanish README manual test; P9.0–P9.5 committed individually on feature/checkout-validation
 2026-12-12 · Copilot SDK · Merge feature/checkout-validation -> main (2fbfaef) · ALL GREEN 335 api / 121 web, 94% coverage, build · next user request · Local fast-forward merge; full gate rerun on main
 2026-12-14 · Copilot SDK · Hotfix CORS (loopback regex + 127.0.0.1 default in Settings/.env.example/compose) with `tests/backend/unit/test_cors_config.py` and `tests/backend/integration/test_cors.py` · ALL GREEN 344 api / 121 web, build · Browser check on `http://127.0.0.1:5173`: 549 flight links, no CORS error; evil.example.com still 400 · next user request · A GET integration test must override `get_session`, otherwise it hits the real Postgres pool and fails with "Event loop is closed"; the `cors`-only run shows a coverage FAIL because it is a subset, not a test failure
+2026-12-16 · OpenCode · Initial flight search optimization: shared BOG/today defaults, filtered first request, contract clarification, frontend regression test · focused frontend test green; full gate blocked by pre-existing API WS test requiring unavailable Postgres/Docker (343 passed, 1 failed), web/build/lint green · next rerun full gate when Docker is available, then commit · initial unfiltered request removed so entry no longer loads the entire seeded catalog
 ```
